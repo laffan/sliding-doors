@@ -65,26 +65,21 @@ export function readyFor(s: Settings | null, keys: KeyStatus): { ok: boolean; wh
 }
 
 export const VOICE_DEFAULTS: VoicePrefs = {
-  hear: "openai",
-  hearModel: "gpt-4o-mini-transcribe",
-  speak: "openai",
-  speakModel: "gpt-4o-mini-tts",
-  voice: "ash",
-  deviceVoice: "",
-  rate: 1,
-  handsFree: true,
-  quickReplies: true,
-  language: "",
+  model: "gpt-realtime-2.1-mini",
+  voice: "marin",
+  transcribeModel: "gpt-4o-mini-transcribe",
+  eagerness: "auto",
+  noise: "near_field",
 };
 
 /** The voice settings in effect: those chosen, with the defaults for the
- *  rest. Anything set to OpenAI falls back to the device without an
- *  OpenAI key. */
-export function voicePrefs(s: Settings | null, keys: KeyStatus): VoicePrefs {
-  const v = { ...VOICE_DEFAULTS, ...(s?.voice ?? {}) };
-  if (!keys.openai) {
-    if (v.hear === "openai") v.hear = "device";
-    if (v.speak === "openai") v.speak = "device";
-  }
-  return v;
+ *  rest. */
+export function voicePrefs(s: Settings | null): VoicePrefs {
+  return { ...VOICE_DEFAULTS, ...(s?.voice ?? {}) };
+}
+
+/** Can a voice conversation start? It runs on OpenAI's Realtime API, so it
+ *  needs an OpenAI key, whichever service answers in text. */
+export function voiceReady(keys: KeyStatus): { ok: boolean; why?: string } {
+  return keys.openai ? { ok: true } : { ok: false, why: "Voice conversations run on OpenAI's Realtime API: add an OpenAI key in Settings → AI" };
 }

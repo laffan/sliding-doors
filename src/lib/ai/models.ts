@@ -1,15 +1,16 @@
 // What the app knows by name and price: the language models that can
-// play the expert, and the speech models that hear and speak. Settings → AI
-// also lists whatever each provider offers now (ai_list_models), so a model
-// newer than this table can be picked; its cost then shows as unknown.
+// play the expert in text, and the Realtime models that play it in voice.
+// Settings → AI also lists whatever each provider offers now
+// (ai_list_models), so a text model newer than this table can be picked;
+// its cost then shows as unknown.
 //
-// Chat prices are USD per million tokens, from Anthropic's and OpenAI's
-// pricing (November 2026; Nudge's catalog). Speech prices are from OpenAI's
-// pricing page (developers.openai.com/api/docs/pricing, November 2026):
-// transcription is billed by the minute of audio; gpt-4o-mini-tts by
-// tokens (60 cents per million in, 12 dollars per million audio out), which
-// OpenAI put at about 1.5 cents a minute of speech when it launched, the
-// estimate used here.
+// Prices are USD per million tokens: text models from Anthropic's and
+// OpenAI's pricing (November 2026; Nudge's catalog), Realtime and
+// transcription from OpenAI's pricing page
+// (developers.openai.com/api/docs/pricing, November 2026). The per-minute
+// figures shown beside the Realtime models are rough: OpenAI counts a token
+// per 100 ms of the person's audio and per 50 ms of the model's, and each
+// reply also re-reads the conversation (mostly at the cached rate).
 import type { Provider, Usage } from "../types";
 
 export interface OnlineModel {
@@ -49,45 +50,73 @@ export function usageCost(model: string, u: Usage | undefined): number {
   return (u.inputTokens * m.input + u.cachedInputTokens * m.cachedInput + u.cacheWriteTokens * m.cacheWrite + u.outputTokens * m.output) / 1_000_000;
 }
 
-export interface SpeechModel {
+/** A Realtime model's prices, USD per million tokens. */
+export interface RealtimeModel {
   id: string;
   label: string;
   blurb: string;
-  /** USD per minute of audio (heard, or spoken). */
-  perMinute?: number;
-  /** USD per million characters spoken. */
-  perMillionChars?: number;
-  /** Takes instructions on how to speak. */
-  steerable?: boolean;
+  audioIn: number;
+  audioCached: number;
+  audioOut: number;
+  textIn: number;
+  textCached: number;
+  textOut: number;
 }
 
-export const TRANSCRIBE_MODELS: SpeechModel[] = [
-  { id: "gpt-4o-mini-transcribe", label: "GPT-4o mini Transcribe", perMinute: 0.003, blurb: "0.3¢ a minute" },
-  { id: "gpt-4o-transcribe", label: "GPT-4o Transcribe", perMinute: 0.006, blurb: "0.6¢ a minute; better with accents and noise" },
+export const REALTIME_MODELS: RealtimeModel[] = [
+  { id: "gpt-realtime-2.1-mini", label: "GPT Realtime 2.1 mini", blurb: "roughly 3¢ a minute of conversation", audioIn: 10, audioCached: 0.3, audioOut: 20, textIn: 0.6, textCached: 0.06, textOut: 2.4 },
+  { id: "gpt-realtime-2.1", label: "GPT Realtime 2.1", blurb: "roughly 10¢ a minute; deeper answers", audioIn: 32, audioCached: 0.4, audioOut: 64, textIn: 4, textCached: 0.4, textOut: 24 },
 ];
 
-export const SPEECH_MODELS: SpeechModel[] = [
-  { id: "gpt-4o-mini-tts", label: "GPT-4o mini TTS", perMinute: 0.015, steerable: true, blurb: "About 1.5¢ a minute; speaks in the expert's manner" },
-  { id: "tts-1", label: "TTS-1", perMillionChars: 15, blurb: "1.5¢ per thousand characters" },
-  { id: "tts-1-hd", label: "TTS-1 HD", perMillionChars: 30, blurb: "3¢ per thousand characters" },
+/** The voices the Realtime API speaks with (marin and cedar are its own). */
+export const REALTIME_VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"];
+
+/** The models that transcribe what the person says, for the transcript,
+ *  USD per million tokens. */
+export const TRANSCRIBE_MODELS = [
+  { id: "gpt-4o-mini-transcribe", label: "GPT-4o mini Transcribe", blurb: "about 0.3¢ a minute", input: 1.25, output: 5 },
+  { id: "gpt-4o-transcribe", label: "GPT-4o Transcribe", blurb: "about 0.6¢ a minute; better with accents and noise", input: 2.5, output: 10 },
 ];
 
-export const OPENAI_VOICES = ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse"];
+/** A Realtime response's usage, as response.done reports it. */
+export interface RealtimeUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  input_token_details?: {
+    text_tokens?: number;
+    audio_tokens?: number;
+    cached_tokens?: number;
+    cached_tokens_details?: { text_tokens?: number; audio_tokens?: number };
+  };
+  output_token_details?: { text_tokens?: number; audio_tokens?: number };
+}
 
-/** Characters of English a minute of speech holds, roughly (about 150
- *  words), for pricing speech that is billed by the minute. */
-const CHARS_PER_MINUTE = 850;
+export function realtimeCost(model: string, u: RealtimeUsage | undefined): number {
+  const m = REALTIME_MODELS.find((x) => model === x.id || model.startsWith(`${x.id}-`));
+  if (!m || !u) return 0;
+  const inD = u.input_token_details ?? {};
+  const cached = inD.cached_tokens_details ?? {};
+  const audioCached = cached.audio_tokens ?? 0;
+  const textCached = cached.text_tokens ?? 0;
+  const audioIn = Math.max(0, (inD.audio_tokens ?? 0) - audioCached);
+  const textIn = Math.max(0, (inD.text_tokens ?? 0) - textCached);
+  const out = u.output_token_details ?? {};
+  return (
+    (audioIn * m.audioIn + audioCached * m.audioCached + textIn * m.textIn + textCached * m.textCached + (out.audio_tokens ?? 0) * m.audioOut + (out.text_tokens ?? 0) * m.textOut) /
+    1_000_000
+  );
+}
 
-export function transcribeCost(model: string, seconds: number): number {
+/** What transcribing one of the person's turns cost, from the usage the
+ *  transcription event reports (tokens), if it reports any. */
+export function transcribeCost(model: string, usage: { input_tokens?: number; output_tokens?: number } | undefined): number {
   const m = TRANSCRIBE_MODELS.find((x) => x.id === model);
-  return m?.perMinute ? (m.perMinute * seconds) / 60 : 0;
+  if (!m || !usage) return 0;
+  return ((usage.input_tokens ?? 0) * m.input + (usage.output_tokens ?? 0) * m.output) / 1_000_000;
 }
 
-export function speechCost(model: string, chars: number, rate = 1): number {
-  const m = SPEECH_MODELS.find((x) => x.id === model);
-  if (!m) return 0;
-  if (m.perMillionChars) return (m.perMillionChars * chars) / 1_000_000;
-  return ((m.perMinute ?? 0) * chars) / CHARS_PER_MINUTE / Math.max(0.5, rate);
+export function realtimeLabel(id: string): string {
+  return REALTIME_MODELS.find((m) => id === m.id || id.startsWith(`${m.id}-`))?.label ?? id;
 }
 
 /** Dollars, to the cent; amounts under a cent to four places, since a

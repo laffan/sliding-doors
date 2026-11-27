@@ -6,17 +6,14 @@
        the built app: a change needs a rebuild and reinstall, not a hot
        reload. -->
 
-  <!-- The microphone, for talking with the expert and dictating notes.
-       Without this key iOS never asks, and getUserMedia fails. The web
-       view's own permission question is answered by wry, which grants
-       capture to the app's pages when no handler is set (wry's
-       WryWebViewUIDelegate), so only the system's prompt appears. -->
+  <!-- The microphone, for voice conversations with the expert (OpenAI's
+       Realtime API, over WebRTC). Without this key iOS never asks, and
+       getUserMedia fails. The web view's own permission question is
+       answered by wry, which grants capture to the app's pages when no
+       handler is set (wry's WryWebViewUIDelegate), so only the system's
+       prompt appears. -->
   <key>NSMicrophoneUsageDescription</key>
-  <string>Sliding Doors listens while you talk with an expert or dictate a note. Recordings are sent for transcription only when you choose a transcription service that needs it.</string>
-  <!-- Device speech recognition (Settings → Voice → Device), which WebKit
-       hands to Apple's recognizer. -->
-  <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Sliding Doors can turn what you say into text with the device's own speech recognition.</string>
+  <string>Sliding Doors listens while you're in a voice conversation with an expert. Your speech goes to OpenAI, which answers aloud.</string>
 
   <!-- From Nudge (Snorkle and Zotero Helper before it): trackpad and mouse
        on the iPad. In landscape with a Magic Keyboard, two-finger scrolls

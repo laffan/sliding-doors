@@ -36,7 +36,7 @@ function blank(): Conversation {
     messages: [],
     notes: "",
     costUsd: 0,
-    speechUsd: 0,
+    voiceUsd: 0,
   };
 }
 
@@ -183,7 +183,12 @@ export function appendToNotes(text: string): void {
 /** The conversation as Markdown, for copying out. */
 export function transcript(c: Conversation): string {
   const lines = [`# ${c.title || c.role}`, "", `*${c.role} · ${c.field}* — opened on ${c.topic}`, ""];
+  let voice = false;
   for (const m of c.messages) {
+    if ((m.via === "voice") !== voice) {
+      voice = m.via === "voice";
+      lines.push(voice ? "*— voice —*" : "*— text —*", "");
+    }
     lines.push(m.role === "user" ? `**You:** ${m.content}` : `**${c.role}:** ${m.content}`, "");
   }
   if (c.notes.trim()) lines.push("---", "", "## Notes", "", c.notes.trim(), "");

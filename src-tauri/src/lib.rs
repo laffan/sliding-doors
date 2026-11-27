@@ -1,8 +1,9 @@
-//! Sliding Doors' Rust core: storage, settings, the language models and
-//! speech. Every command the frontend calls is declared here; each one is a
-//! thin wrapper over the module that does the work. Its shape is Nudge's
+//! Sliding Doors' Rust core: storage, settings, the language models, and
+//! the start of voice sessions. Every command the frontend calls is
+//! declared here; each one is a thin wrapper over the module that does the
+//! work. Its shape is Nudge's
 //! (github.com/laffan/nudge), with sources, Zotero and the on-device model
-//! left out and speech added.
+//! left out and voice added.
 
 mod ai;
 mod error;
@@ -16,7 +17,7 @@ pub use error::{Error, Result};
 
 use serde_json::Value;
 use state::AppState;
-use tauri::ipc::{Channel, InvokeBody, Request, Response};
+use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
 // ---------------------------------------------------------------- settings
@@ -124,27 +125,11 @@ async fn ai_list_models(state: State<'_, AppState>, service: String, key: Option
 
 // ---------------------------------------------------------------- voice
 
-/// A recorded turn: its bytes are the raw request body, and the type,
-/// model and recognizer hints ride in the `x-meta` header.
+/// A voice session: the web view's WebRTC offer and the session's
+/// configuration go to OpenAI with the saved key; OpenAI's answer comes back.
 #[tauri::command]
-async fn voice_transcribe(state: State<'_, AppState>, request: Request<'_>) -> Result<voice::Transcript> {
-    let meta = request
-        .headers()
-        .get("x-meta")
-        .and_then(|v| v.to_str().ok())
-        .ok_or_else(|| Error::msg("Missing recording details"))
-        .and_then(voice::decode_meta)?;
-    let audio = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
-        InvokeBody::Json(_) => return Err(Error::msg("Expected the recording's bytes")),
-    };
-    voice::transcribe(&state, meta, audio).await
-}
-
-/// Text as MP3 bytes (a raw response, not JSON).
-#[tauri::command]
-async fn voice_speak(state: State<'_, AppState>, request: voice::SpeakRequest) -> Result<Response> {
-    Ok(Response::new(voice::speak(&state, request).await?))
+async fn voice_connect(state: State<'_, AppState>, request: voice::ConnectRequest) -> Result<String> {
+    voice::connect(&state, request).await
 }
 
 // ---------------------------------------------------------------- usage
@@ -186,8 +171,7 @@ pub fn run() {
             ai_chat,
             ai_cancel,
             ai_list_models,
-            voice_transcribe,
-            voice_speak,
+            voice_connect,
             usage_add,
             usage_list,
             usage_reset,

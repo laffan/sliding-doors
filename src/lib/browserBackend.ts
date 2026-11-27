@@ -1,9 +1,8 @@
 // A stand-in for the Rust core when the interface runs in a plain browser:
-// conversations and settings in localStorage, and a scripted expert and a
-// scripted transcriber in place of the models. It exists so the UI can be
-// developed and tested without the native shell; inside the app it is
-// never called. Speech synthesis has no stand-in: the speaker falls back to
-// the browser's own voices.
+// conversations and settings in localStorage, and a scripted expert in
+// place of the text models (voice has its own stand-in,
+// lib/voice/preview.ts). It exists so the UI can be developed and tested
+// without the native shell; inside the app it is never called.
 import type { ConversationSummary, KeyStatus, Settings, StreamEvent } from "./types";
 
 const LS = "sliding-doors-browser-";
@@ -45,12 +44,6 @@ function keyStatus(): KeyStatus {
   const st = read<Partial<Settings>>("settings", {});
   return { anthropic: Boolean(st.anthropicApiKey), openai: Boolean(st.openaiApiKey) };
 }
-
-const HEARD = [
-  "So when you say that, what does it look like on an ordinary day?",
-  "What would surprise someone like me the most about that?",
-  "How did you learn to tell the difference?",
-];
 
 export async function browserInvoke<T>(cmd: string, args: unknown = {}, _options?: unknown): Promise<T> {
   const a = (args ?? {}) as Record<string, unknown>;
@@ -103,14 +96,9 @@ export async function browserInvoke<T>(cmd: string, args: unknown = {}, _options
     case "ai_cancel":
       stopped = true;
       return undefined as T;
-    case "voice_transcribe": {
-      await new Promise((r) => setTimeout(r, 500));
-      const n = read<number>("heard", 0);
-      write("heard", n + 1);
-      return { text: HEARD[n % HEARD.length], model: "preview" } as T;
-    }
-    case "voice_speak":
-      throw new Error("OpenAI speech needs the app");
+    case "voice_connect":
+      // The preview's voice sessions run on lib/voice/preview.ts instead.
+      throw new Error("Voice conversations need the app");
     case "ai_list_models":
       throw new Error("Model lists need the app");
     default:
@@ -120,15 +108,14 @@ export async function browserInvoke<T>(cmd: string, args: unknown = {}, _options
 
 let stopped = false;
 
-function scripted(role: string, field: string, turn: number, spoken: boolean): string {
+function scripted(role: string, field: string, turn: number): string {
   const r = role || "practitioner";
   const lines = [
     `That's the right place to start, because it's where people in ${field || "my field"} stop following the textbook. The textbook gives you a rule; practice gives you a feel for when the rule is about to fail you. As a ${r}, most of my judgment goes into noticing those moments early — the small signal that says this case isn't the ordinary one. Which part of that would you like to dig into: how we notice, or what we do once we have?`,
     `Here's a concrete version. Picture two cases that look identical on paper. One of them is fine; the other is heading for trouble, and the only difference is something you learn to see after years of being wrong about it. We have a name for that kind of hunch, and we argue about whether it can be taught or only earned.`,
     `People in my field genuinely disagree here. One camp says the formal method is the protection against our own overconfidence; the other says the method only works because experienced people quietly override it. I lean toward the second, but I've seen it go badly both ways.`,
   ];
-  const text = lines[turn % lines.length];
-  return spoken ? text : `${text}\n\n_(A scripted reply: the browser preview has no model.)_`;
+  return `${lines[turn % lines.length]}\n\n_(A scripted reply: the browser preview has no model.)_`;
 }
 
 export async function browserStream(cmd: string, args: Record<string, unknown>, onEvent: (e: unknown) => void): Promise<void> {
@@ -137,8 +124,7 @@ export async function browserStream(cmd: string, args: Record<string, unknown>, 
   const req = args.request as { model: string; system: string; messages: { role: string; content: string }[] };
   const who = /You are speaking as an? (.+?) with decades of practice in (.+?):/.exec(req.system);
   const turn = req.messages.filter((m) => m.role === "assistant").length;
-  const spoken = (req.messages[req.messages.length - 1]?.content ?? "").includes("<voice_note>");
-  const text = scripted(who?.[1] ?? "", who?.[2] ?? "", turn, spoken);
+  const text = scripted(who?.[1] ?? "", who?.[2] ?? "", turn);
   const send = (e: StreamEvent) => onEvent(e);
   send({ type: "status", message: "Thinking…" });
   await new Promise((r) => setTimeout(r, 400));

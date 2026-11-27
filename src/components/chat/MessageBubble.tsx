@@ -1,19 +1,18 @@
 // One message of the conversation. The opening question shows as a card
-// at the head; the person's messages as bubbles (a small microphone on the
-// ones said aloud in Talk); the expert's replies as Markdown, with their
-// tools: read aloud, save to notes (the whole reply, or the words selected
-// in it), copy. Unlike Nudge, where the guide's words stay out of the
-// writer's document, here the expert's words are the material worth
-// keeping.
-import { memo, useEffect, useMemo, useState } from "react";
+// at the head; the person's messages as bubbles; the expert's replies as
+// Markdown, with their tools: save to notes (the whole reply, or the words
+// selected in it) and copy. Turns from a voice conversation carry a small
+// microphone, and the expert's name the Realtime model that spoke them.
+// Unlike Nudge, where the guide's words stay out of the writer's document,
+// here the expert's words are the material worth keeping.
+import { memo, useMemo } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { modelLabel } from "../../lib/ai/models";
+import { modelLabel, realtimeLabel } from "../../lib/ai/models";
 import { appendToNotes } from "../../lib/conversations";
-import { useApp } from "../../lib/store";
+import { useApp, type LiveItem } from "../../lib/store";
 import type { ChatMessage } from "../../lib/types";
-import { onReading, toggleReadAloud } from "../../lib/voice/talk";
-import { CopyIcon, MicIcon, SaveNoteIcon, SpeakerIcon, StopIcon } from "../Icons";
+import { CopyIcon, MicIcon, SaveNoteIcon } from "../Icons";
 
 export function copyText(text: string): void {
   void navigator.clipboard?.writeText(text).catch(() => {
@@ -62,12 +61,6 @@ export function ReplyMarkdown({ content }: { content: string }) {
   );
 }
 
-function useReadingId(): string | null {
-  const [id, setId] = useState<string | null>(null);
-  useEffect(() => onReading(setId), []);
-  return id;
-}
-
 export function OpenerCard({ topic, question }: { topic: string; question: string }) {
   return (
     <div className="opener-head">
@@ -79,14 +72,14 @@ export function OpenerCard({ topic, question }: { topic: string; question: strin
 
 export const MessageBubble = memo(function MessageBubble({ message, who, selection }: { message: ChatMessage; who: string; selection?: string }) {
   const toast = useApp((s) => s.toast);
-  const reading = useReadingId() === message.id;
+  const voice = message.via === "voice";
 
   if (message.role === "user") {
     return (
       <div className="msg msg-user">
         <div className="msg-user-body">
-          {message.via === "voice" && (
-            <span className="msg-via" title="Said aloud">
+          {voice && (
+            <span className="msg-via" title="In a voice conversation">
               <MicIcon size={12} />
             </span>
           )}
@@ -102,12 +95,9 @@ export const MessageBubble = memo(function MessageBubble({ message, who, selecti
     toast(selection ? "Selection saved to notes" : "Saved to notes");
   };
   return (
-    <div className={`msg msg-expert${selection ? " selecting" : ""}`} data-msg={message.id}>
+    <div className={`msg msg-expert${selection ? " selecting" : ""}${voice ? " spoken" : ""}`} data-msg={message.id}>
       <ReplyMarkdown content={message.content} />
       <div className="msg-tools">
-        <button title={reading ? "Stop reading" : "Read aloud"} aria-label={reading ? "Stop reading" : "Read aloud"} onClick={() => void toggleReadAloud(message.id, message.content)}>
-          {reading ? <StopIcon size={14} /> : <SpeakerIcon size={15} />}
-        </button>
         <button
           title={selection ? "Save the selected words to notes" : "Save to notes"}
           // The press mustn't clear the selection it's about to save.
@@ -119,7 +109,11 @@ export const MessageBubble = memo(function MessageBubble({ message, who, selecti
         <button title="Copy" aria-label="Copy" onClick={() => copyText(message.content)}>
           <CopyIcon size={14} />
         </button>
-        {message.model && <span className="msg-model">{modelLabel(message.model)}</span>}
+        {message.model && (
+          <span className="msg-model">
+            {voice && <MicIcon size={11} />} {voice ? realtimeLabel(message.model) : modelLabel(message.model)}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -136,6 +130,24 @@ export function Thinking({ status }: { status: string }) {
       {status || "Thinking…"}
     </div>
   );
+}
+
+/** A turn of a live voice conversation, not yet in the conversation (its
+ *  words still arriving, or an earlier turn not yet complete). */
+export function LiveBubble({ item }: { item: LiveItem }) {
+  if (item.role === "user") {
+    return (
+      <div className="msg msg-user live">
+        <div className="msg-user-body">
+          <span className="msg-via">
+            <MicIcon size={12} />
+          </span>
+          <div className="msg-text">{item.text || "…"}</div>
+        </div>
+      </div>
+    );
+  }
+  return <div className="msg msg-expert spoken live">{item.text ? <div className="msg-md">{item.text}</div> : <Thinking status="" />}</div>;
 }
 
 /** The reply as it streams in. */

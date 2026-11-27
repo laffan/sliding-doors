@@ -118,8 +118,8 @@ function ExpertModel() {
   return (
     <div className="ai-use">
       <div className="ai-use-label">
-        <div className="ai-title">The expert</div>
-        <div className="hint">The service and model that speak as the professional.</div>
+        <div className="ai-title">The expert in text</div>
+        <div className="hint">The service and model that answer as the professional in text mode.</div>
       </div>
       <div className="ai-use-pickers">
         <select
@@ -165,14 +165,14 @@ export function AiSettings() {
       <h3>Keys</h3>
       <ProviderBox p="anthropic" onListed={() => rerender((n) => n + 1)} />
       <ProviderBox p="openai" onListed={() => rerender((n) => n + 1)} />
-      <p className="hint">An OpenAI key also enables OpenAI's transcription and voices (Settings → Voice).</p>
+      <p className="hint">An OpenAI key also enables voice conversations (OpenAI's Realtime API; Settings → Voice). Anthropic has no voice API.</p>
       <h3>Model</h3>
       <div className="ai-uses">
         <ExpertModel />
         <div className="ai-use">
           <div className="ai-use-label">
             <div className="ai-title">Claude's effort</div>
-            <div className="hint">How much Claude deliberates before a typed reply. Spoken replies can be quicker (Settings → Voice).</div>
+            <div className="hint">How much Claude deliberates before each reply.</div>
           </div>
           <div className="ai-use-pickers">
             <select value={settings.effort} onChange={(e) => void patchSettings({ effort: e.target.value as typeof settings.effort })}>

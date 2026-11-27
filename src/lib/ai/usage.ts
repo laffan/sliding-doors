@@ -1,26 +1,24 @@
 // The usage log (Settings → Usage, after Nudge's and Snorkle's): one entry
 // per request, kept by the Rust core (src-tauri/src/usage.rs), totalled
-// here by model and by local day. Three kinds of request: the expert's
-// replies (tokens), transcription (seconds of audio heard) and speech
-// (characters spoken). Costs are estimates from the price table in
-// models.ts. Nothing about what was said is kept.
+// here by model and by local day. Three kinds of request, all counted in
+// tokens: the expert's replies in text, its replies in a voice
+// conversation (Realtime), and the transcription of what the person says
+// there. Costs are estimates from the price table in models.ts. Nothing
+// about what was said is kept.
 import { invoke } from "../tauri";
 import type { Provider, Usage } from "../types";
 
-export type UsageUse = "chat" | "hear" | "speak";
+export type UsageUse = "chat" | "voice" | "transcribe";
 
 export interface UsageEvent {
   atMs: number;
   use: UsageUse;
   provider: Provider;
   model: string;
-  /** Tokens, for chat. */
+  /** Tokens (audio and text together, for voice). */
   input: number;
   output: number;
   cached: number;
-  /** Seconds of audio, for hear; characters, for speak. */
-  seconds?: number;
-  chars?: number;
   costUsd: number;
   /** False when the model isn't in the price table: its cost shows as "≥". */
   priced: boolean;
@@ -40,19 +38,10 @@ export function logChat(provider: Provider, model: string, u: Usage, costUsd: nu
   });
 }
 
-export function logSpeech(use: "hear" | "speak", model: string, amount: number, costUsd: number): void {
-  add({
-    atMs: Date.now(),
-    use,
-    provider: "openai",
-    model,
-    input: 0,
-    output: 0,
-    cached: 0,
-    ...(use === "hear" ? { seconds: amount } : { chars: amount }),
-    costUsd,
-    priced: costUsd > 0,
-  });
+/** A Realtime response (use "voice") or the transcription of one of the
+ *  person's turns (use "transcribe"). */
+export function logVoice(use: "voice" | "transcribe", model: string, input: number, output: number, cached: number, costUsd: number): void {
+  add({ atMs: Date.now(), use, provider: "openai", model, input, output, cached, costUsd, priced: costUsd > 0 || input + output === 0 });
 }
 
 function add(event: UsageEvent): void {
@@ -75,22 +64,18 @@ export interface UsageRow {
   requests: number;
   input: number;
   output: number;
-  seconds: number;
-  chars: number;
   costUsd: number;
   unpriced: boolean;
 }
 
 function row(key: string, e: UsageEvent): UsageRow {
-  return { key, use: e.use, provider: e.provider, model: e.model, requests: 0, input: 0, output: 0, seconds: 0, chars: 0, costUsd: 0, unpriced: false };
+  return { key, use: e.use, provider: e.provider, model: e.model, requests: 0, input: 0, output: 0, costUsd: 0, unpriced: false };
 }
 
 function tally(r: UsageRow, e: UsageEvent): void {
   r.requests += 1;
   r.input += e.input;
   r.output += e.output;
-  r.seconds += e.seconds ?? 0;
-  r.chars += e.chars ?? 0;
   r.costUsd += e.costUsd;
   r.unpriced ||= !e.priced;
 }
@@ -134,9 +119,7 @@ export function usageByDay(events: UsageEvent[]): UsageDay[] {
   return [...days.values()].sort((a, b) => (a.key < b.key ? 1 : -1));
 }
 
-/** What a row's amount is, in its own unit. */
+/** A row's tokens. */
 export function amountOf(r: UsageRow): string {
-  if (r.use === "hear") return r.seconds >= 90 ? `${(r.seconds / 60).toFixed(1)} min heard` : `${Math.round(r.seconds)} s heard`;
-  if (r.use === "speak") return `${r.chars.toLocaleString()} characters spoken`;
-  return `${r.input.toLocaleString()} in · ${r.output.toLocaleString()} out`;
+  return `${r.input.toLocaleString()} tokens in · ${r.output.toLocaleString()} out`;
 }

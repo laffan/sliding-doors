@@ -8,6 +8,7 @@
 .chat-field { font-size: 12.5px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .head-menu { right: 8px; top: calc(100% - 2px); }
 .icon-btn.back { color: var(--accent); min-width: 36px; padding: 0 4px; }
+.mode-badge { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-fg); background: var(--accent); border-radius: 999px; padding: 3px 9px; }
 
 .chat-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 16px; }
 /* Nothing in the column shrinks to fit (the follow-ups, which scroll
@@ -39,7 +40,12 @@
 .msg-tools button { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; border: none; background: none; color: var(--muted); font-size: 13px; min-height: 32px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
 .msg-tools button:hover { color: var(--fg); background: var(--bg-hover); }
 .msg-expert.selecting .msg-tools button:nth-child(2) { color: var(--accent); }
-.msg-model { font-size: 11.5px; color: var(--muted); margin-left: auto; padding-right: 4px; }
+.msg-model { font-size: 11.5px; color: var(--muted); margin-left: auto; padding-right: 4px; display: inline-flex; align-items: center; gap: 3px; }
+/* Turns of a voice conversation: a thin rule marks the expert's spoken
+   replies, and turns still being said are faded. */
+.msg-expert.spoken { border-left: 2px solid var(--accent-soft); padding-left: 12px; }
+.msg.live { opacity: 0.72; }
+.msg-expert.live .msg-md { white-space: pre-wrap; }
 @media (pointer: fine) {
   .msg-expert .msg-tools { opacity: 0; transition: opacity 0.15s; }
   .msg-expert:hover .msg-tools, .msg-expert.selecting .msg-tools, .msg-expert:last-of-type .msg-tools { opacity: 1; }
@@ -66,13 +72,8 @@
 .kb-open .chat-foot { padding-bottom: 8px; }
 .composer { display: flex; align-items: flex-end; gap: 6px; padding: 5px 5px 5px 12px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--bg-raised); }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.composer.listening { border-color: var(--accent); }
+.composer.voice-mode { border-color: var(--accent); }
 .composer textarea { flex: 1; min-width: 0; border: none; outline: none; background: none; resize: none; padding: 7px 0; line-height: 1.4; font-family: var(--read-font); max-height: 180px; }
 .send-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-fg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .send-btn:disabled { opacity: 0.3; cursor: default; }
 .send-btn.stop { background: var(--fg); color: var(--bg); }
-.mic-btn { --level: 0; flex: none; width: 36px; height: 36px; border-radius: 50%; border: none; background: none; color: var(--fg-soft); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
-.mic-btn:hover { background: var(--bg-hover); }
-.mic-btn.on { background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 calc(2px + var(--level) * 10px) var(--accent-soft); transition: box-shadow 0.08s linear; }
-.mic-btn.small { width: 34px; height: 34px; }
-.mic-btn:disabled { opacity: 0.6; }

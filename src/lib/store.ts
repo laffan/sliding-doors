@@ -20,22 +20,34 @@ export interface Toast {
   kind: "info" | "error";
 }
 
-/** Where Talk is (lib/voice/talk.ts): off; waiting for a tap; listening
- *  (with the microphone's level, 0–1, and any words heard so far);
- *  turning the recording into text; waiting for the expert; speaking. */
-export type TalkPhase = "off" | "idle" | "listening" | "transcribing" | "thinking" | "speaking";
+/** A voice conversation (lib/voice/session.ts): off; connecting; live
+ *  (who is speaking, the microphone's level 0–1, muted or not); or ended
+ *  with an error. */
+export type VoicePhase = "off" | "connecting" | "live";
 
-export interface TalkState {
-  phase: TalkPhase;
+export interface LiveItem {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  done: boolean;
+}
+
+export interface VoiceState {
+  phase: VoicePhase;
+  /** In a live session: the person speaking, the expert working out a
+   *  reply, the expert speaking, or neither. */
+  turn: "listening" | "user" | "thinking" | "expert";
   level: number;
-  /** What the device recognizer has heard so far, or the last thing said. */
-  heard: string;
+  muted: boolean;
   error: string;
+  /** What has been said in this session and isn't in the conversation yet
+   *  (still being transcribed, or waiting for an earlier turn to finish). */
+  live: LiveItem[];
 }
 
 /** The space beside the conversation (a column on the iPad, the dock on
- *  the iPhone): typing (iPhone only), talking, or notes. */
-export type DeskTab = "type" | "talk" | "notes";
+ *  the iPhone): typing (iPhone only), voice, or notes. */
+export type DeskTab = "type" | "voice" | "notes";
 
 export type SettingsTab = "ai" | "voice" | "usage" | "appearance";
 
@@ -49,10 +61,8 @@ interface AppState {
   picking: boolean;
   settingsTab: SettingsTab | null;
   desk: DeskTab;
-  talk: TalkState;
+  voice: VoiceState;
   toasts: Toast[];
-  /** Text to put into the composer at its caret (dictation). */
-  composerRequest: { text: string; nonce: number } | null;
 
   setSettings: (s: Settings) => void;
   setKeys: (k: KeyStatus) => void;
@@ -63,14 +73,12 @@ interface AppState {
   openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
   setDesk: (d: DeskTab) => void;
-  setTalk: (patch: Partial<TalkState>) => void;
+  setVoice: (patch: Partial<VoiceState>) => void;
   toast: (text: string, kind?: "info" | "error") => void;
   dismissToast: (id: number) => void;
-  addToComposer: (text: string) => void;
 }
 
 let toastId = 0;
-const nonce = () => Date.now() + Math.random();
 
 export const useApp = create<AppState>((set, get) => ({
   settings: null,
@@ -81,9 +89,8 @@ export const useApp = create<AppState>((set, get) => ({
   picking: false,
   settingsTab: null,
   desk: "type",
-  talk: { phase: "off", level: 0, heard: "", error: "" },
+  voice: { phase: "off", turn: "listening", level: 0, muted: false, error: "", live: [] },
   toasts: [],
-  composerRequest: null,
 
   setSettings: (settings) => set({ settings }),
   setKeys: (keys) => set({ keys }),
@@ -94,14 +101,13 @@ export const useApp = create<AppState>((set, get) => ({
   openSettings: (tab = "ai") => set({ settingsTab: tab }),
   closeSettings: () => set({ settingsTab: null }),
   setDesk: (desk) => set({ desk }),
-  setTalk: (patch) => set({ talk: { ...get().talk, ...patch } }),
+  setVoice: (patch) => set({ voice: { ...get().voice, ...patch } }),
   toast: (text, kind = "info") => {
     const id = ++toastId;
     set({ toasts: [...get().toasts, { id, text, kind }] });
     setTimeout(() => get().dismissToast(id), kind === "error" ? 8000 : 3500);
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
-  addToComposer: (text) => set({ composerRequest: { text, nonce: nonce() } }),
 }));
 
 export type Theme = "system" | "light" | "dark";

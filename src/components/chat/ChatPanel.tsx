@@ -4,9 +4,11 @@
 // needs to keep up with an expert, and the role's next topic.
 //
 // On a wide screen the composer sits under the conversation and the desk
-// (Talk above Notes) has the column to the right, where Nudge kept its
+// (Voice above Notes) has the column to the right, where Nudge kept its
 // document. On the iPhone the desk is the dock at the foot of the screen,
-// with Type, Talk and Notes as its tabs.
+// with Type, Voice and Notes as its tabs. While a voice conversation is
+// live its turns appear here as they're said, and the text follow-ups step
+// aside.
 import { useEffect, useRef, useState } from "react";
 import { nextTopic } from "../../lib/ai/context";
 import { askForReply, retryLast, sendMessage } from "../../lib/ai/chat";
@@ -15,12 +17,12 @@ import { FOLLOW_UPS } from "../../lib/ai/prompts";
 import { closeConversation, deleteConversation, transcript } from "../../lib/conversations";
 import { useApp, usePrefs } from "../../lib/store";
 import type { Conversation } from "../../lib/types";
-import { endTalk, stopReading } from "../../lib/voice/talk";
+import { endVoice } from "../../lib/voice/session";
 import { BackIcon, CopyIcon, GearIcon, MoreIcon, RetryIcon, SidebarIcon, TrashIcon } from "../Icons";
 import { Resizer } from "../Resizer";
 import { Desk, Dock } from "../desk/Desk";
 import { Composer } from "./Composer";
-import { MessageBubble, OpenerCard, StreamingBubble, copyText } from "./MessageBubble";
+import { LiveBubble, MessageBubble, OpenerCard, StreamingBubble, copyText } from "./MessageBubble";
 
 function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
   const [menu, setMenu] = useState(false);
@@ -28,7 +30,8 @@ function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
   const sidebarOpen = usePrefs((s) => s.sidebarOpen);
   const setPref = usePrefs((s) => s.set);
   const toast = useApp((s) => s.toast);
-  const total = conv.costUsd + (conv.speechUsd ?? 0);
+  const total = conv.costUsd + (conv.voiceUsd ?? 0);
+  const live = useApp((s) => s.voice.phase !== "off");
   const close = () => (setMenu(false), setArmed(false));
   return (
     <header className="chat-head">
@@ -43,6 +46,7 @@ function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
         <div className="chat-role">{conv.title || conv.role}</div>
         <div className="chat-field">{conv.field}</div>
       </div>
+      {live && <span className="mode-badge">Voice</span>}
       <button className="icon-btn" aria-label="Conversation menu" onClick={() => setMenu((m) => !m)}>
         <MoreIcon size={20} />
       </button>
@@ -79,7 +83,7 @@ function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
             </button>
             <div className="menu-note-row">
               {total > 0 ? `This conversation: ${formatUsd(total)}` : "Nothing spent yet"}
-              {conv.speechUsd > 0 && ` (speech ${formatUsd(conv.speechUsd)})`}
+              {conv.voiceUsd > 0 && ` (voice ${formatUsd(conv.voiceUsd)})`}
             </div>
           </div>
         </>
@@ -132,6 +136,8 @@ function Messages({ conv }: { conv: Conversation }) {
   const streaming = useApp((s) => (s.streaming && s.streaming.convId === conv.id ? s.streaming : null));
   const anyStreaming = useApp((s) => Boolean(s.streaming));
   const showPrompts = usePrefs((s) => s.showPrompts);
+  const live = useApp((s) => s.voice.live);
+  const voiceOn = useApp((s) => s.voice.phase !== "off");
   const fontSize = usePrefs((s) => s.chatFontSize);
   const selected = useExpertSelection();
   const scroller = useRef<HTMLDivElement>(null);
@@ -146,13 +152,14 @@ function Messages({ conv }: { conv: Conversation }) {
     // Again once the frame has laid out (the follow-ups, a late font).
     const raf = requestAnimationFrame(() => stick.current && (el.scrollTop = el.scrollHeight));
     return () => cancelAnimationFrame(raf);
-  }, [messages.length, streaming?.text, streaming?.status, anyStreaming]);
+  }, [messages.length, streaming?.text, streaming?.status, anyStreaming, live]);
   useEffect(() => {
     stick.current = true;
   }, [conv.id]);
 
   const last = messages[messages.length - 1];
-  const awaiting = last?.role === "user" && !streaming;
+  // In voice mode the session answers; "No reply yet" is text mode's.
+  const awaiting = last?.role === "user" && !streaming && !voiceOn;
   const who = conv.role;
   return (
     <div
@@ -169,6 +176,9 @@ function Messages({ conv }: { conv: Conversation }) {
         m.kind === "opener" ? null : <MessageBubble key={m.id} message={m} who={who} selection={selected?.id === m.id ? selected.text : undefined} />,
       )}
       {streaming && <StreamingBubble text={streaming.text} status={streaming.status} />}
+      {live.map((item) => (
+        <LiveBubble key={item.id} item={item} />
+      ))}
       {awaiting && (
         <div className="msg-retry">
           No reply yet.{" "}
@@ -177,7 +187,7 @@ function Messages({ conv }: { conv: Conversation }) {
           </button>
         </div>
       )}
-      {showPrompts && last?.role === "assistant" && !anyStreaming && <FollowUps conv={conv} />}
+      {showPrompts && last?.role === "assistant" && !anyStreaming && !voiceOn && <FollowUps conv={conv} />}
     </div>
   );
 }
@@ -189,14 +199,8 @@ export function ChatPanel({ wide }: { wide: boolean }) {
   const setPref = usePrefs((s) => s.set);
   const id = conv?.id;
 
-  // Talk and reading aloud belong to the conversation they began in.
-  useEffect(
-    () => () => {
-      endTalk();
-      stopReading();
-    },
-    [id],
-  );
+  // A voice conversation belongs to the conversation it began in.
+  useEffect(() => () => endVoice(), [id]);
 
   if (!conv) return null;
   if (!wide) {

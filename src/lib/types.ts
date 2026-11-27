@@ -15,29 +15,22 @@ export interface UseChoice {
   model: string;
 }
 
-/** How speech is heard and spoken (Settings → Voice). Kept by the Rust
- *  core with the rest of the settings; read through `voicePrefs`, which
- *  fills in what isn't set. */
+/** Voice conversations (Settings → Voice): OpenAI's Realtime API, speech
+ *  to speech. Kept by the Rust core with the rest of the settings; read
+ *  through `voicePrefs`, which fills in what isn't set. */
 export interface VoicePrefs {
-  /** Who turns speech into text: OpenAI's transcription, or the device's
-   *  own recognizer (free, where the web view offers one). */
-  hear: "openai" | "device";
-  hearModel: string;
-  /** Who speaks the expert's replies in Talk, or nobody. */
-  speak: "openai" | "device" | "off";
-  speakModel: string;
-  /** An OpenAI voice. */
+  /** A Realtime model: gpt-realtime-2.1-mini or gpt-realtime-2.1. */
+  model: string;
+  /** One of the Realtime voices (marin, cedar, …). */
   voice: string;
-  /** A device voice (its voiceURI), or "" for the system's default. */
-  deviceVoice: string;
-  /** Speaking rate, 0.75–1.5. */
-  rate: number;
-  /** In Talk, listen again as soon as the expert has finished speaking. */
-  handsFree: boolean;
-  /** Spoken turns ask Claude for less deliberation, to answer sooner. */
-  quickReplies: boolean;
-  /** ISO-639-1 code for transcription, or "" to let the model tell. */
-  language: string;
+  /** The model that writes down what the person says, for the transcript. */
+  transcribeModel: string;
+  /** How soon the expert takes its turn after the person pauses
+   *  (semantic turn detection's eagerness). */
+  eagerness: "auto" | "low" | "medium" | "high";
+  /** Microphone noise reduction: a phone held close, a device at arm's
+   *  length, or none. */
+  noise: "near_field" | "far_field" | "off";
 }
 
 export interface Settings {
@@ -71,8 +64,8 @@ export interface ChatMessage {
   /** "opener": the question the conversation began with, shown as the
    *  opening card rather than as a bubble. */
   kind?: "opener";
-  /** Said aloud in Talk rather than typed (dictated text counts as typed:
-   *  it was read over before it was sent). */
+  /** Part of a voice conversation: said aloud, or typed into it (the
+   *  transcript of the Realtime session). */
   via?: "voice";
   /** The atlas topic this message asked about (the opener, or a topic
    *  taken up later from the follow-ups). */
@@ -101,10 +94,9 @@ export interface Conversation {
   messages: ChatMessage[];
   /** The notes taken alongside, as Markdown. */
   notes: string;
-  /** What the conversation has cost: the expert's replies, and speech
-   *  (transcription and spoken replies). */
+  /** What the conversation has cost: in text mode, and in voice mode. */
   costUsd: number;
-  speechUsd: number;
+  voiceUsd: number;
 }
 
 export interface ConversationSummary {

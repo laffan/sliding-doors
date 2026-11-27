@@ -1,10 +1,10 @@
-// Turning a conversation into a request: what the expert is told once
+// Turning a conversation into a text request: what the expert is told once
 // (its instructions and the conversation's frame, the stable head the
-// providers cache) and the conversation itself, with anything particular to
-// this turn riding on the latest message.
+// providers cache) and the conversation itself, voice turns included (as
+// their transcript).
 import { roleById, topicsLeft } from "../atlas";
 import type { Conversation } from "../types";
-import { SPOKEN_TURN, expertSystem } from "./prompts";
+import { expertSystem } from "./prompts";
 
 export interface Built {
   system: string;
@@ -18,7 +18,7 @@ export function askedTopics(c: Conversation): string[] {
   return [...ids];
 }
 
-export function buildRequest(c: Conversation, spoken: boolean): Built {
+export function buildRequest(c: Conversation): Built {
   const ref = roleById(c.roleId);
   // The role's other topics, as they stood when the conversation began
   // (kept stable, so the cached head stays the same turn to turn).
@@ -33,8 +33,6 @@ export function buildRequest(c: Conversation, spoken: boolean): Built {
     if (prev && prev.role === m.role) prev.content = `${prev.content}\n\n${m.content}`;
     else merged.push({ ...m });
   }
-  const last = merged[merged.length - 1];
-  if (spoken && last?.role === "user") last.content = `${last.content}\n\n${SPOKEN_TURN}`;
   return { system, messages: merged };
 }
 

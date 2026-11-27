@@ -1,13 +1,13 @@
 // Settings → Usage: what the app's requests have cost, by model (the
-// expert's replies in tokens, transcription in minutes heard, speech in
-// characters spoken) and by day. Estimates from published prices; the
+// expert in text, the expert in voice, and the transcription of what the
+// person says in voice) and by day. Estimates from published prices; the
 // provider's billing page is authoritative.
 import { useEffect, useState } from "react";
-import { formatUsd, modelLabel } from "../../lib/ai/models";
+import { formatUsd, modelLabel, realtimeLabel } from "../../lib/ai/models";
 import { amountOf, loadUsage, resetUsage, usageByDay, usageByModel, type UsageEvent } from "../../lib/ai/usage";
 import { providerLabel } from "../../lib/settings";
 
-const USE_LABEL = { chat: "Expert", hear: "Transcription", speak: "Voice" } as const;
+const USE_LABEL = { chat: "Text", voice: "Voice", transcribe: "Voice transcript" } as const;
 
 export function UsageSettings() {
   const [events, setEvents] = useState<UsageEvent[] | null>(null);
@@ -22,8 +22,8 @@ export function UsageSettings() {
   return (
     <>
       <p className="hint">
-        Estimated from published prices: the expert's replies by tokens, OpenAI transcription by the minute heard, OpenAI
-        speech by the characters spoken. The device's own speech costs nothing. Your provider's billing page is authoritative.
+        Estimated from published prices, by tokens: the expert in text, the expert in voice (OpenAI Realtime, audio and
+        text), and the transcription of what you say in voice. Your provider's billing page is authoritative.
       </p>
       <div className="usage-total">
         <span>All time</span>
@@ -35,7 +35,7 @@ export function UsageSettings() {
         {rows.map((r) => (
           <li key={r.key}>
             <div>
-              <div className="usage-name">{r.use === "chat" ? modelLabel(r.model) : r.model}</div>
+              <div className="usage-name">{r.use === "chat" ? modelLabel(r.model) : r.use === "voice" ? realtimeLabel(r.model) : r.model}</div>
               <div className="usage-sub">
                 {USE_LABEL[r.use]} · {providerLabel(r.provider)} · {r.requests} request{r.requests === 1 ? "" : "s"} · {amountOf(r)}
               </div>

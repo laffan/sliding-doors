@@ -17,7 +17,8 @@ question per topic.
 
 It is built on [Nudge](https://github.com/laffan/nudge): the same stack (Tauri 2,
 React, a Rust core), the same AI settings and usage log, Nudge's chat column, and the
-editor column turned into the **desk**, for voice and notes.
+editor column turned into the **desk**, for voice and notes. Text and voice are two
+separate modes, each on its provider's own API ([below](#text-mode-and-voice-mode)).
 
 ## The screens
 
@@ -30,61 +31,70 @@ editor column turned into the **desk**, for voice and notes.
   underneath to pick from, and **Reword** lets you ask it your own way. **Begin**
   asks it.
 - **The conversation.** The opening question as a card at the head, then the
-  conversation. Under the expert's latest reply, follow-ups for keeping up with an
-  expert (*Simpler, please*, *An example*, *Go deeper*, *Where do experts disagree?*,
-  *What do outsiders get wrong?*) and the role's **next topic**. Each reply can be
-  read aloud, saved to your notes (the whole reply, or just the words you've
-  selected in it), or copied. The **⋯** menu copies the conversation and notes as
-  Markdown, and shows what the conversation has cost.
+  conversation: one transcript for everything said, typed or spoken. Under the expert's
+  latest text reply, follow-ups for keeping up with an expert (*Simpler, please*, *An
+  example*, *Go deeper*, *Where do experts disagree?*, *What do outsiders get wrong?*)
+  and the role's **next topic**. Each reply can be saved to your notes (the whole reply,
+  or just the words you've selected in it) or copied. The **⋯** menu copies the
+  conversation and notes as Markdown, and shows what the conversation has cost.
 - **The desk.** On the iPhone, the dock at the foot of the conversation, with three
-  tabs: **Type** (the composer, with dictation), **Talk**, and **Notes**. On the iPad,
-  a column to the right of the conversation with Talk above Notes, so you can listen
-  and write at once.
-  - **Talk** is a spoken conversation. Tap the button and speak; a pause ends your
-    turn. What you said is written down, sent, and the reply is read aloud as it
-    streams in. With **Hands-free** on, it listens again when the expert finishes;
-    tapping while the expert is thinking or speaking interrupts it. Everything said
-    lands in the conversation as text, so talking and typing mix freely. Talk keeps
-    going while you switch to the Notes tab (its tab shows a dot).
+  tabs: **Type**, **Voice**, and **Notes**. On the iPad, a column to the right of the
+  conversation with Voice above Notes, so you can talk and write at once.
   - **Notes** are kept with each conversation, as Markdown. Passages saved from the
-    replies arrive as quotations; the microphone dictates at the caret.
-  - **Dictation** in the composer puts what you say into the box to read over before
-    sending.
+    replies arrive as quotations.
 
-## Voice: services and costs
+## Text mode and voice mode
 
-Settings → Voice chooses who listens and who speaks. Prices are OpenAI's published
-rates ([pricing](https://developers.openai.com/api/docs/pricing), November 2026);
-the app logs an estimate of each request under Settings → Usage.
+The two modes are separate, and each uses its provider's own API end to end. Nothing is
+spoken by the device's voices, and nothing is dictated into text.
 
-| | Service | Cost |
-|---|---|---|
-| **Listening** | OpenAI `gpt-4o-mini-transcribe` (default), with the profession's topics as hints so terms of art come back spelled right | $0.003 a minute heard |
-| | OpenAI `gpt-4o-transcribe` | $0.006 a minute |
-| | The device's own recognizer, where the web view offers it | free |
-| **Speaking** | OpenAI `gpt-4o-mini-tts` (default), told to speak in the expert's manner | about $0.015 a minute spoken (billed by token; the per-minute figure is OpenAI's launch estimate) |
-| | OpenAI `tts-1` / `tts-1-hd` | $15 / $30 per million characters |
-| | The device's system voices | free |
-| **The expert** | Claude Opus 5.5 by default (Settings → AI: any Claude or OpenAI model) | per token; spoken turns ask Claude for less deliberation (effort low) so it answers sooner |
+- **Text mode** (the default): what you type goes to the text model chosen in
+  Settings → AI (Claude Opus 5.5 by default, or any Claude or OpenAI model), which
+  answers in text.
+- **Voice mode**: a live spoken conversation through **OpenAI's Realtime API**. The
+  Realtime model hears you, decides when you've finished, and answers aloud itself
+  (speech to speech, no separate transcription or text-to-speech steps). You can
+  interrupt it by speaking. While voice is on, the transcript fills in as you go (your
+  side is written down by a transcription model, the expert's as it speaks), and the
+  composer **types into the voice conversation**: the expert answers what you type
+  aloud. The text model isn't asked anything until you end voice.
+  - Start it from the **Voice** tab (or column), or with **Begin by voice** on a new
+    conversation, where the expert answers the opening question aloud.
+  - The voice session is told the expert's instructions and the conversation so far,
+    so you can switch modes mid-conversation: voice picks up from the text, and text
+    mode reads the voice turns as part of the conversation.
+  - **Voice** shows who is speaking and the microphone's level; **Mute**, tap the
+    button to stop the expert mid-answer, **End voice**.
+- **Anthropic doesn't offer a voice API** (as of November 2026: no audio input,
+  output or realtime session in the Claude API). Claude answers in text mode; voice
+  mode is OpenAI's.
 
-Without an OpenAI key, hearing and speaking fall back to the device.
+### Voice costs
 
-This is a chained pipeline (speech → text → the expert → speech), so every turn uses
-the same expert model as typing does, and costs a fraction of a cent of speech per
-minute on top of the model. Speech-to-speech models (OpenAI's `gpt-realtime-2.1`,
-Google's Gemini Live) answer faster and can be interrupted mid-word, but the expert is
-then the voice model rather than Claude or GPT; see
-[README_TECHNICAL.md](README_TECHNICAL.md#not-yet-done) for where one would fit.
+From OpenAI's [pricing page](https://developers.openai.com/api/docs/pricing)
+(November 2026). Realtime is billed per token, audio and text separately; the app logs
+each response's actual usage under Settings → Usage and adds it to the conversation's
+cost.
+
+| | Model | Price per million tokens | Roughly |
+|---|---|---|---|
+| Voice (default) | `gpt-realtime-2.1-mini` | audio $10 in / $20 out (cached in $0.30); text $0.60 / $2.40 | 3¢ a minute |
+| Voice | `gpt-realtime-2.1` | audio $32 in / $64 out (cached in $0.40); text $4 / $24 | 10¢ a minute |
+| Your side of the transcript | `gpt-4o-mini-transcribe` (or `gpt-4o-transcribe`) | $1.25 in / $5 out | 0.3¢ a minute |
+
+The per-minute figures are my estimates, not OpenAI's: OpenAI counts a token per 100 ms
+of your audio and per 50 ms of the model's, and each reply re-reads the conversation,
+mostly at the cached rate.
 
 ## Settings
 
 - **AI.** An Anthropic and an OpenAI key (Save, Test, Remove; a saved key is never
-  shown again), the service and model that play the expert, and Claude's effort for
-  typed turns.
-- **Voice.** As above, plus the OpenAI or device voice, the speaking rate,
-  hands-free, quicker spoken replies, and the transcription language.
-- **Usage.** Estimated cost by model and by day: the expert in tokens, transcription
-  in minutes heard, speech in characters spoken.
+  shown again), the service and model that answer in text, and Claude's effort.
+- **Voice.** The Realtime model and its voice (Marin by default), the model that
+  transcribes your side, how soon the expert takes its turn after you pause, and noise
+  reduction for a phone held close or a device at arm's length.
+- **Usage.** Estimated cost by model and by day, in tokens: the expert in text, the
+  expert in voice, and the transcription of your side in voice.
 - **Appearance.** Theme, text sizes, and whether the follow-ups show.
 
 ## Build
@@ -103,9 +113,12 @@ npm run ios:build
 ```
 
 After `npm run ios:init`, open the generated Xcode project and set your signing team
-(or set `APPLE_DEVELOPMENT_TEAM`). The microphone needs `NSMicrophoneUsageDescription`,
-which `src-tauri/Info.ios.plist` provides; Tauri merges it into the generated
-Info.plist. Plist changes need a rebuild and reinstall, not a hot reload.
+(or set `APPLE_DEVELOPMENT_TEAM`). Voice needs `NSMicrophoneUsageDescription`, which
+`src-tauri/Info.ios.plist` provides; Tauri merges it into the generated Info.plist.
+Plist changes need a rebuild and reinstall, not a hot reload.
+
+In the browser preview (`npm run dev`), voice mode runs against a scripted stand-in
+of the Realtime service, so the transcript and controls can be tried without a key.
 
 `npm run atlas` rebuilds `src/data/atlas.json` from
 `data/technical_conversation_atlas_750_questions.md` after the questions are edited.

@@ -1,7 +1,7 @@
-/* The desk: Talk and Notes. A column beside the conversation on a wide
-   screen (Talk above Notes); the dock with its tabs on the iPhone. */
+/* The desk: Voice and Notes. A column beside the conversation on a wide
+   screen (Voice above Notes); the dock with its tabs on the iPhone. */
 .desk { height: 100%; display: flex; flex-direction: column; padding-top: var(--safe-top); }
-.desk .talk { border-bottom: 1px solid var(--border); }
+.desk .voice { border-bottom: 1px solid var(--border); }
 .desk .notes { flex: 1; min-height: 0; }
 
 .dock { flex: none; border-top: 1px solid var(--border); background: var(--bg); }
@@ -20,10 +20,10 @@
 .has-dot { background: var(--muted); width: 6px; height: 6px; top: -1px; right: -4px; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-/* Talk. */
-.talk { display: flex; align-items: center; gap: 16px; padding: 14px 16px; }
-.dock .talk { padding: 10px 6px 6px; }
-.talk-orb {
+/* Voice. */
+.voice { display: flex; align-items: center; gap: 16px; padding: 14px 16px; }
+.dock .voice { padding: 10px 6px 6px; }
+.voice-orb {
   --level: 0;
   flex: none; width: 76px; height: 76px; border-radius: 50%;
   border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
@@ -31,28 +31,27 @@
   box-shadow: 0 0 0 calc(var(--level) * 16px) var(--accent-soft), 0 4px 14px rgba(200, 85, 61, 0.28);
   transition: box-shadow 0.08s linear, transform 0.12s ease, background 0.15s;
 }
-.talk-orb:active { transform: scale(0.96); }
-.talk-orb:disabled { opacity: 0.45; cursor: default; }
-.talk-orb.thinking, .talk-orb.transcribing { background: var(--fg-soft); color: var(--bg); }
-.talk-orb.speaking { animation: breathe 1.8s ease-in-out infinite; }
+.voice-orb:active { transform: scale(0.96); }
+.voice-orb:disabled { opacity: 0.45; cursor: default; }
+.voice-orb.muted { background: var(--fg-soft); color: var(--bg); }
+.voice.turn-thinking .voice-orb { background: var(--fg-soft); color: var(--bg); }
+.voice.turn-expert .voice-orb { animation: breathe 1.8s ease-in-out infinite; }
 @keyframes breathe { 50% { box-shadow: 0 0 0 12px var(--accent-soft), 0 4px 14px rgba(200, 85, 61, 0.28); } }
-.talk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.talk-label { font-weight: 600; font-size: 15px; }
-.talk-heard { font-family: var(--read-font); font-size: 14.5px; color: var(--fg-soft); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.talk-error, .talk-problem { font-size: 13.5px; color: var(--danger); line-height: 1.4; }
-.talk-problem { color: var(--fg-soft); }
-.talk-opts { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.talk-services { align-self: flex-start; border: none; background: none; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; text-align: left; }
-.talk-services:hover { color: var(--fg-soft); }
+.voice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.voice-label { font-weight: 600; font-size: 15px; }
+.voice-note { font-size: 13.5px; color: var(--fg-soft); line-height: 1.4; }
+.voice-error { font-size: 13.5px; color: var(--danger); line-height: 1.4; }
+.voice-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.voice-actions .end { color: var(--danger); }
+.voice-what { align-self: flex-start; border: none; background: none; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; text-align: left; }
+.voice-what:hover { color: var(--fg-soft); }
 
 /* Notes. */
 .notes { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
 .notes-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--border); }
 .notes-title { font-weight: 600; font-size: 14px; }
 .notes-count { font-size: 12px; color: var(--muted); }
-.notes-partial { flex: 1; min-width: 0; font-size: 13px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .notes-bar .notes-count { flex: 1; }
-.notes-bar .notes-partial + .mic-btn { margin-left: 0; }
 .notes-editor { flex: 1; min-height: 0; overflow: hidden; display: flex; }
 .notes-editor .cm-editor { flex: 1; height: 100%; background: var(--bg); color: var(--fg); }
 .notes-editor .cm-editor.cm-focused { outline: none; }

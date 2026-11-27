@@ -1,10 +1,10 @@
-// Running the conversation: asking the expert for a reply, sending the
-// person's messages, streaming the reply into the store (and, in Talk, to
-// whoever speaks it), and stopping one midway. Each reply takes the service
-// and model Settings → AI chose. (Nudge's chat.ts, without reviews or the
-// on-device model.)
+// Text mode: asking the expert for a reply, sending the person's
+// messages, streaming the reply into the store, and stopping one midway.
+// Each reply takes the service and model Settings → AI chose. (Nudge's
+// chat.ts, without reviews or the on-device model.) Voice mode is separate:
+// lib/voice/session.ts.
 import { newId, updateConversation } from "../conversations";
-import { choiceFor, readyFor, voicePrefs } from "../settings";
+import { choiceFor, readyFor } from "../settings";
 import { invoke, invokeStreaming } from "../tauri";
 import { errorText, toast, useApp } from "../store";
 import type { ChatMessage, StreamEvent, Usage } from "../types";
@@ -12,14 +12,7 @@ import { buildRequest } from "./context";
 import { usageCost } from "./models";
 import { logChat } from "./usage";
 
-export interface ReplyOptions {
-  /** The turn was said aloud: the reply is written to be spoken. */
-  spoken?: boolean;
-  /** Each piece of the reply as it arrives (Talk speaks it). */
-  onText?: (delta: string) => void;
-}
-
-export interface SendOptions extends ReplyOptions {
+export interface SendOptions {
   /** The atlas topic the message asks about (a follow-up's next topic). */
   topicId?: string;
 }
@@ -35,11 +28,10 @@ export async function sendMessage(text: string, opts: SendOptions = {}): Promise
     role: "user",
     content: t,
     ts: Date.now(),
-    ...(opts.spoken ? { via: "voice" as const } : {}),
     ...(opts.topicId ? { topicId: opts.topicId } : {}),
   };
   await updateConversation(app.current.id, (c) => ({ ...c, messages: [...c.messages, msg] }));
-  return askForReply(opts);
+  return askForReply();
 }
 
 /** Ask again for the last reply (after an error, or to hear it otherwise). */
@@ -57,7 +49,7 @@ export function stopReply(): void {
 }
 
 /** The expert's reply to the conversation as it stands. */
-export async function askForReply(opts: ReplyOptions = {}): Promise<ChatMessage | null> {
+export async function askForReply(): Promise<ChatMessage | null> {
   const app = useApp.getState();
   const { settings, keys, current: conv } = app;
   if (!settings || !conv || app.streaming) return null;
@@ -67,8 +59,7 @@ export async function askForReply(opts: ReplyOptions = {}): Promise<ChatMessage 
     return null;
   }
   const { provider, model } = choiceFor(settings, keys);
-  const quick = opts.spoken && voicePrefs(settings, keys).quickReplies;
-  const built = buildRequest(conv, Boolean(opts.spoken));
+  const built = buildRequest(conv);
   const requestId = newId("req");
   app.setStreaming({ convId: conv.id, requestId, text: "", status: "" });
 
@@ -87,8 +78,8 @@ export async function askForReply(opts: ReplyOptions = {}): Promise<ChatMessage 
           system: built.system,
           messages: built.messages,
           // Room to think before answering; replies themselves are short.
-          maxTokens: opts.spoken ? 8000 : 16000,
-          effort: quick ? "low" : null,
+          maxTokens: 16000,
+          effort: null,
         },
       },
       "onEvent",
@@ -99,7 +90,6 @@ export async function askForReply(opts: ReplyOptions = {}): Promise<ChatMessage 
         else if (e.type === "delta") {
           text += e.text;
           useApp.getState().setStreaming({ ...s, text, status: "" });
-          opts.onText?.(e.text);
         } else if (e.type === "done") {
           usage = e.usage;
           if (e.model) servedBy = e.model;
@@ -139,8 +129,4 @@ export async function askForReply(opts: ReplyOptions = {}): Promise<ChatMessage 
   return reply;
 }
 
-/** Add what speech cost (transcribing, or speaking a reply) to a
- *  conversation's total. */
-export function addSpeechCost(convId: string, usd: number): void {
-  if (usd > 0) void updateConversation(convId, (c) => ({ ...c, speechUsd: (c.speechUsd ?? 0) + usd }));
-}
+

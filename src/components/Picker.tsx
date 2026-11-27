@@ -2,14 +2,16 @@
 // (by name, field, or anything in their topics), browse them by field, or
 // let chance pick. Then the opening: one of the role's five questions,
 // chosen at random, with the others a tap away, and the question can be
-// reworded before it's asked. Begin asks it and opens the conversation.
+// reworded before it's asked. Begin asks it in text; Begin by voice opens a
+// voice conversation (OpenAI Realtime), where the expert answers it aloud.
 import { useEffect, useMemo, useState } from "react";
 import { FIELDS, randomRole, randomTopic, searchRoles, type RoleRef, type Topic } from "../lib/atlas";
 import { askForReply } from "../lib/ai/chat";
 import { startConversation } from "../lib/conversations";
-import { readyFor } from "../lib/settings";
+import { readyFor, voiceReady } from "../lib/settings";
 import { useApp } from "../lib/store";
-import { BackIcon, ChevronIcon, CloseIcon, PencilIcon, SearchIcon, ShuffleIcon } from "./Icons";
+import { startVoice } from "../lib/voice/session";
+import { BackIcon, ChevronIcon, CloseIcon, MicIcon, PencilIcon, SearchIcon, ShuffleIcon } from "./Icons";
 
 /** Where the next opening of the picker starts (Surprise me goes straight
  *  to an opening). */
@@ -108,6 +110,7 @@ function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
   const settings = useApp((s) => s.settings);
   const keys = useApp((s) => s.keys);
   const ready = readyFor(settings, keys);
+  const voiceOk = voiceReady(keys).ok;
   const choose = (t: Topic) => {
     setTopic(t);
     setText(t.question);
@@ -115,12 +118,19 @@ function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
     setSeen((s) => (s.includes(t.id) ? s : [...s, t.id]));
   };
   const another = () => choose(randomTopic(ref_.role, seen.length >= ref_.role.topics.length ? [topic.id] : seen));
-  const begin = async () => {
+  const begin = async (voice: boolean) => {
     if (!text.trim() || busy) return;
     setBusy(true);
     await startConversation(ref_, topic, text);
-    useApp.getState().setPicking(false);
-    void askForReply();
+    const app = useApp.getState();
+    app.setPicking(false);
+    if (voice) {
+      app.setDesk("voice");
+      void startVoice();
+    } else {
+      app.setDesk("type");
+      void askForReply();
+    }
   };
   return (
     <>
@@ -158,7 +168,7 @@ function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
         </div>
       </div>
       <div className="opening-actions sheet-foot">
-        {!ready.ok && (
+        {!ready.ok && !voiceOk && (
           <p className="warn">
             {ready.why}.{" "}
             <button className="link" onClick={() => useApp.getState().openSettings("ai")}>
@@ -166,9 +176,14 @@ function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
             </button>
           </p>
         )}
-        <button className="btn primary big" disabled={!ready.ok || !text.trim() || busy} onClick={() => void begin()}>
-          Begin
-        </button>
+        <div className="begin-row">
+          <button className="btn primary big" disabled={!ready.ok || !text.trim() || busy} onClick={() => void begin(false)}>
+            Begin in text
+          </button>
+          <button className="btn big" disabled={!voiceOk || !text.trim() || busy} onClick={() => void begin(true)} title={voiceOk ? undefined : "Voice needs an OpenAI key"}>
+            <MicIcon size={17} /> Begin by voice
+          </button>
+        </div>
       </div>
     </>
   );

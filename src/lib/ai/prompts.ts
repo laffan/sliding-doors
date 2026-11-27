@@ -5,8 +5,9 @@
 // still hard (the premise of the question atlas, data/).
 //
 // The instructions and the conversation's frame are the stable head of
-// every request (cached by the providers); what changes per turn, such as
-// a spoken turn's note, rides on the latest message (context.ts).
+// every text request (cached by the providers). A voice conversation takes
+// the same instructions with SPEAKING added, and the conversation so far
+// as a transcript (lib/voice/instructions.ts).
 import type { Topic } from "../atlas";
 import type { Conversation } from "../types";
 
@@ -53,15 +54,13 @@ It opened on ${c.topic.toLowerCase()}, with the question: "${c.question}"${other
 Go where they want to go; leaving the opening topic is fine.`;
 }
 
-/** Added after a message said aloud in Talk, whose reply will be read
- *  out by a voice. */
-export const SPOKEN_TURN = `<voice_note>They said this aloud, and it was transcribed automatically: read past misheard words, especially terms of art. Your reply will be read out by a text-to-speech voice, so answer in plain spoken prose: no Markdown, lists, headings, tables or symbols; write numbers, units and abbreviations as they would be said aloud; keep it to about 60 to 150 words, one idea, then let them respond. Don't mention this note.</voice_note>`;
+/** How to speak, for a voice conversation (OpenAI's Realtime API), which
+ *  takes the expert's instructions with this added. */
+export const SPEAKING = `# Speaking
 
-/** How the expert's replies are spoken (OpenAI voices that take
- *  instructions). */
-export function speakingManner(role: string): string {
-  return `Speak as a seasoned ${role.toLowerCase()} talking about their own work to a curious friend: unhurried, warm and precise, with the ease of long practice. Natural conversational pacing, with brief pauses between ideas.`;
-}
+This is a spoken conversation, in real time. Talk as you would across a table: plain spoken sentences, no lists, headings or symbols, and numbers, units and abbreviations as they would be said aloud. Ignore the guidance above about Markdown. Keep each turn short, usually 60 to 150 words, one idea at a time, and let them come back in. If they interrupt, stop and follow where they went. Your voice is unhurried, warm and precise, with the ease of long practice.
+
+What they say reaches you through speech recognition: if a word seems misheard, especially a term of art, go by the sense.`;
 
 /** The follow-ups offered under the expert's latest reply: the moves a
  *  newcomer most often needs to keep up with an expert. */

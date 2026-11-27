@@ -21,7 +21,8 @@ Nudge's rules (and Hush's and Zotero Helper's before it):
 - Tauri 2, targeting iOS (iPhone first, iPad), with macOS for development.
 - Frontend: React 18, TypeScript, Vite, zustand. Notes: CodeMirror 6.
 - Rust core: reqwest (rustls with webpki roots, as Nudge uses, because iOS has no
-  enumerable trust store), with `multipart` for audio uploads.
+  enumerable trust store), with `multipart` for starting voice sessions.
+- Voice: OpenAI's Realtime API over WebRTC, from the web view (`RTCPeerConnection`).
 - No on-device language model (Nudge's llama.cpp engine is left out): the expert needs
   a frontier model to be worth talking to.
 
@@ -33,9 +34,9 @@ Nudge's rules (and Hush's and Zotero Helper's before it):
 | `settings.rs`, `usage.rs`, `error.rs`, `state.rs` | the same shape; settings hold `uses`, `voice`, the keys and `effort` |
 | `storage.rs` (documents) | conversations, with the list's index |
 | `lib/documents.ts` (coalesced saves) | `lib/conversations.ts` |
-| `lib/ai/chat.ts`, `models.ts`, `usage.ts` | the same flow; usage also logs speech |
-| `components/chat/ChatPanel`, `MessageBubble`, the composer | the conversation, with follow-ups, read aloud and save to notes |
-| `DocumentPane` (the editor column) | the desk: Talk and Notes |
+| `lib/ai/chat.ts`, `models.ts`, `usage.ts` | the same flow (text mode); usage also logs voice |
+| `components/chat/ChatPanel`, `MessageBubble`, the composer | the conversation, with follow-ups, save to notes, and voice turns |
+| `DocumentPane` (the editor column) | the desk: Voice and Notes |
 | Settings → AI (Authentication, Uses, Usage) | Settings → AI, Voice, Usage, Appearance |
 | `tokens.css`, the iA Writer Quattro face, `Resizer`, icons | the same |
 
@@ -56,118 +57,144 @@ src/
     ConversationList.tsx    the home screen / sidebar; Surprise me
     Picker.tsx              new conversation: who (search, browse by field, random), then
                             the opening (one question at random, Another, Reword, Begin)
-    chat/ChatPanel.tsx      head and menu, the opening card, messages, follow-ups; the
-                            wide and narrow arrangements
-    chat/MessageBubble.tsx  a message; the expert's tools (read aloud, save, copy)
-    chat/Composer.tsx       typing, with dictation
+    chat/ChatPanel.tsx      head and menu, the opening card, messages (and a live voice
+                            session's turns), follow-ups; the wide and narrow arrangements
+    chat/MessageBubble.tsx  a message; the expert's tools (save, copy); live voice turns
+    chat/Composer.tsx       typing: to the text model, or into a live voice session
     desk/Desk.tsx           the desk column (wide) and the dock with its tabs (narrow)
-    desk/TalkPanel.tsx      Talk's button, state, hands-free, what's missing
-    desk/NotesPane.tsx      the notes editor, dictation into it
+    desk/VoicePanel.tsx     voice mode's controls: start, who's speaking, mute, stop the
+                            expert, end
+    desk/NotesPane.tsx      the notes editor
     settings/               SettingsDialog (+ Appearance), AiSettings, VoiceSettings,
                             UsageSettings
   editor/notes.ts           CodeMirror for the notes; syncing saved passages in
   lib/
     types.ts                a conversation: role, opening topic and question, messages,
-                            notes, cost (chat and speech); VoicePrefs
+                            notes, cost (text and voice); VoicePrefs
     atlas.ts                the atlas; role search; random role and topic
-    store.ts                useApp (what's open and happening, Talk's state), usePrefs
+    store.ts                useApp (what's open and happening, the voice session's
+                            state and live turns), usePrefs
     conversations.ts        start / open / save (coalesced) / delete; append to notes;
                             the transcript for copying
-    settings.ts             settings and keys; the expert's model; voicePrefs (defaults,
-                            and the device when there's no OpenAI key)
+    settings.ts             settings and keys; the text model; voicePrefs; voiceReady
     tauri.ts                invoke / invokeStreaming: Tauri, or browserBackend.ts
-    browserBackend.ts       localStorage, a scripted expert and transcriber
+    browserBackend.ts       localStorage and a scripted text expert
     viewport.ts             wide or narrow; the app sized to the visual viewport
-    ai/prompts.ts           the expert's instructions; the spoken-turn note; the voice's
-                            manner; the follow-ups
-    ai/context.ts           a conversation → a request; the topics asked so far
-    ai/chat.ts              send, ask for a reply, stream it (to Talk too), stop
-    ai/models.ts            chat and speech models and prices
+    ai/prompts.ts           the expert's instructions; SPEAKING (added for voice); the
+                            follow-ups
+    ai/context.ts           a conversation → a text request; the topics asked so far
+    ai/chat.ts              text mode: send, ask for a reply, stream it, stop
+    ai/models.ts            text, Realtime and transcription models and prices
     ai/usage.ts             the usage log, by model and by day
-    voice/recorder.ts       getUserMedia + MediaRecorder; level; pause detection;
-                            navigator.audioSession
-    voice/device.ts         Web Speech recognition and speechSynthesis
-    voice/listen.ts         one turn of hearing, OpenAI or device; transcription hints
-    voice/speaker.ts        streaming speech: sentence chunks, synthesized ahead, played
-                            in order
-    voice/talk.ts           Talk's loop; reading one reply aloud
-    voice/dictate.ts        useDictation, for the composer and the notes
+    voice/session.ts        voice mode: start, end, type into it, mute, interrupt; the
+                            Realtime events → an ordered transcript → messages; costs
+    voice/transport.ts      the WebRTC connection (microphone, the expert's audio, the
+                            "oai-events" data channel); the level meter; audioSession
+    voice/instructions.ts   what a voice session is told: the expert, SPEAKING, the
+                            conversation so far; transcription hints
+    voice/preview.ts        a scripted Realtime service for the browser preview
 src-tauri/src/
   lib.rs                    every command
   state.rs, settings.rs, usage.rs, error.rs
   storage.rs                conversations/<id>.json + index.json
-  voice.rs                  OpenAI transcription (multipart) and speech (MP3)
+  voice.rs                  voice_connect: the WebRTC offer and session config to
+                            OpenAI's /v1/realtime/calls with the key; the answer back
   ai/                       mod.rs, anthropic.rs, openai.rs, sse.rs, models.rs
 ```
 
-## A turn, end to end
+## A text turn, end to end
 
-1. **Typed:** `Composer` → `sendMessage(text)`. **Spoken:** `talk.ts` →
-   `listen()` → `sendMessage(text, { spoken: true, onText })`. **A follow-up:** the chip's
-   text, or the next topic's question with its `topicId` (so it isn't offered again).
+1. `Composer` → `sendMessage(text)`, or a follow-up chip (its text, or the next topic's
+   question with its `topicId`, so it isn't offered again).
 2. `ai/context.ts` builds the request. The system prompt (`expertSystem`) is stable for
    the whole conversation: the persona, how to talk, the opening topic and question, and
    the role's other four topics. It is marked cacheable for Anthropic. The messages are
-   the conversation; a spoken turn has `SPOKEN_TURN` appended to its last message (plain
-   spoken prose, 60–150 words, read past misheard words), so the cached head is untouched.
-3. `ai_chat` streams `status`, `delta` and `done` events over a Tauri `Channel`. Spoken
-   turns pass `effort: "low"` when Settings → Voice → Quicker spoken replies is on.
+   the conversation, voice turns included as their transcript.
+3. `ai_chat` streams `status`, `delta` and `done` events over a Tauri `Channel`.
 4. On `done`, the reply is added to the conversation it was asked in (even if another is
    open by then), its cost to `costUsd`, and the request to the usage log. The stream is
    cleared after the reply is added, so there's no frame with neither.
 
-## Voice
+## Voice mode
 
-**Listening** (`voice/listen.ts`):
+Voice runs on OpenAI's Realtime API, speech to speech: one model hears, decides when the
+person has finished (semantic turn detection), and answers aloud. Anthropic offers no
+voice API (no audio input, output or realtime session in the Claude API, November 2026),
+so voice is OpenAI's and Claude answers in text mode. Nothing uses the device's speech
+recognition or voices.
 
-- *OpenAI:* `recorder.ts` opens the microphone (`getUserMedia`, echo cancellation, noise
-  suppression), records with `MediaRecorder` (AAC/MP4 on iOS, Opus/WebM in Chromium) and
-  measures the level every 50 ms. In Talk a turn ends after 1.3 s of quiet following
-  speech, or after 9 s with no speech, or at 90 s. The bytes go to `voice_transcribe` as
-  the raw request body with the details in an `x-meta` header (percent-encoded JSON), and
-  on to `/v1/audio/transcriptions` with the role, field and topic titles as the `prompt`,
-  which is what gets terms of art spelled right. Cost: minutes × the model's rate.
-- *Device:* the Web Speech API (`webkitSpeechRecognition`), with interim results shown as
-  they come. Talk runs it non-continuous, so it ends at the first pause.
+**Connecting** (`voice/transport.ts`, `src-tauri/src/voice.rs`). The web view opens the
+microphone (`getUserMedia`, echo cancellation, noise suppression), creates an
+`RTCPeerConnection` with the microphone track and an `oai-events` data channel, and makes
+an offer. `voice_connect` posts the offer and the session's configuration as a multipart
+form (`sdp`, `session`) to `POST https://api.openai.com/v1/realtime/calls` with the saved
+key, and returns OpenAI's answer (OpenAI's "unified interface"; no ephemeral token, and
+the key never reaches the web view). From then on the microphone, the expert's audio and
+the events run directly between the web view and OpenAI.
 
-The microphone is opened per turn and closed after it. While iOS has it open, audio is
-routed as a call and playback is quieter, so the speaker doesn't compete with an open
-microphone. `navigator.audioSession.type` (WebKit, iOS 16.4+) is set to
-`play-and-record` while recording and `playback` while speaking.
+**The session's configuration** (`voice/session.ts`, `startVoice`):
 
-**Speaking** (`voice/speaker.ts`): the reply's deltas are cut at sentence ends (the
-first chunk as soon as there's a sentence of 24+ characters, later ones at 180+), Markdown
-is stripped, and each chunk is sent to `voice_speak` as soon as it is complete, so
-synthesis runs ahead of playback. Chunks play in order through one `HTMLAudioElement`.
-`gpt-4o-mini-tts` gets `speakingManner(role)` as its instructions. If OpenAI speech fails,
-the rest of the reply is said with a system voice (`speechSynthesis`), with a toast. Cost:
-characters spoken, priced as in `models.ts`.
+```js
+{ type: "realtime", model, instructions, output_modalities: ["audio"],
+  audio: { input:  { transcription: { model: transcribeModel, prompt: hints },
+                     turn_detection: { type: "semantic_vad", eagerness },
+                     noise_reduction: { type: "near_field" | "far_field" } | null },
+           output: { voice } } }
+```
 
-**Talk** (`voice/talk.ts`): listening → transcribing → thinking → speaking → listening.
-The one button starts a turn, ends it early, or interrupts (stops the stream, which keeps
-what arrived with " …", and stops the audio, then listens again). Without hands-free it
-waits for a tap after each reply. It ends when the conversation changes or the person
-presses End talk; a reply already streaming then arrives as text.
+`instructions` (`voice/instructions.ts`) is `expertSystem` plus `SPEAKING` (plain spoken
+sentences, short turns, follow interruptions, read past misheard terms) plus the
+conversation so far as a transcript (the newest 24,000 characters). A question still
+waiting for its answer (a conversation begun by voice) is sent as the session's first
+item (`conversation.item.create`, `input_text`, with an id the app chose) followed by
+`response.create`, so the expert answers it aloud; that item is already in the
+conversation, so its echo is skipped. The transcription `prompt` is the role, field and
+topic titles, so the person's terms of art are spelled as the field spells them.
 
-**Dictation** (`voice/dictate.ts`): the same hearing without pause detection; a second
-tap stops it, and the text goes in at the caret (composer or notes).
+**The transcript.** The session reports each turn as an item in order
+(`conversation.item.added`, or the beta `conversation.item.created`, with
+`previous_item_id`), then its words: the person's from the transcription model
+(`conversation.item.input_audio_transcription.delta` / `.completed` / `.failed`), often
+after the expert has begun answering; the expert's as it speaks
+(`response.output_audio_transcript.delta` / `.done`, and the beta `response.audio_*`
+names). `session.ts` keeps the items in order and moves them into the conversation as
+messages (`via: "voice"`, the expert's with the Realtime model's id) once they and every
+turn before them are complete, so the conversation's order is the order things were
+said. Until then they show under the conversation as live turns. A person's turn whose
+transcript never arrives stops holding later turns back after 15 seconds; ending voice
+moves everything said into the conversation.
+
+**Typing during voice.** The composer sends `conversation.item.create` (`input_text`) and
+`response.create`, cancelling a reply in progress first; the expert answers aloud. The
+text model isn't asked anything while voice is on, and the follow-up chips (text mode's)
+are hidden.
+
+**Who's speaking** comes from `input_audio_buffer.speech_started` / `speech_stopped`,
+`response.created` / `response.done`, and `output_audio_buffer.started` / `stopped` (the
+WebRTC playback events). Interrupting sends `response.cancel` and
+`output_audio_buffer.clear`; mute disables the microphone track.
+
+**Cost.** Each `response.done` carries the response's usage (audio and text tokens in,
+cached, and out), priced by `realtimeCost`; each transcription's `usage` by
+`transcribeCost`. Both are logged (Settings → Usage) and added to the conversation's
+`voiceUsd`.
 
 **iOS specifics.**
 
-- `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` are in
-  `src-tauri/Info.ios.plist`.
+- `NSMicrophoneUsageDescription` is in `src-tauri/Info.ios.plist`.
 - WKWebView asks its UI delegate before granting `getUserMedia`. wry's delegate
   (`WryWebViewUIDelegate`, wry 0.57) grants when no permission handler is set, so only
   the system prompt appears. Tauri's `Builder::on_permission_request` can take over if
   that ever needs to change.
-- wry sets `mediaTypesRequiringUserActionForPlayback` to none, so the speaker can play
-  without a fresh tap per chunk.
+- wry sets `mediaTypesRequiringUserActionForPlayback` to none, so the expert's audio
+  plays without another tap. `navigator.audioSession.type` (WebKit, iOS 16.4+) is set to
+  `play-and-record` for the session and back to `auto` after.
 
 ## Storage
 
-The app's data folder holds `settings.json` (keys, the expert's model, voice settings),
-`usage.json` (the newest 5,000 requests: when, which use, model, tokens or seconds or
-characters, cost; nothing that was said) and `conversations/<id>.json` with
+The app's data folder holds `settings.json` (keys, the text model, voice settings),
+`usage.json` (the newest 5,000 requests: when, which use, model, tokens, cost; nothing
+that was said) and `conversations/<id>.json` with
 `conversations/index.json`. Ids are checked before they become paths; writes go through
 a temp file and a rename; saves are coalesced (0.7 s) and flushed when another
 conversation opens or the app is put away. Device preferences (theme, text sizes, the
@@ -175,12 +202,14 @@ desk's width, whether the follow-ups show) are in localStorage (`sliding-doors-p
 
 ## Browser preview
 
-`npm run dev` runs the interface against `lib/browserBackend.ts`: localStorage for
-conversations and settings, a scripted expert (it reads the role from the system prompt,
-and answers shorter, without Markdown, on spoken turns), and a scripted transcriber.
-`voice_speak` has no stand-in, so speech falls back to the browser's voices. With
+`npm run dev` runs the interface against `lib/browserBackend.ts` (localStorage for
+conversations and settings, a scripted text expert that reads the role from the system
+prompt) and, for voice, `lib/voice/preview.ts`: a scripted Realtime service that plays the
+server's side of the events. It hears one scripted turn a few seconds after starting,
+reports that turn's transcript after the expert has begun answering (as the real service
+often does, which exercises the ordering), and answers whatever is typed into it. With
 Chromium's fake media flags (`--use-fake-ui-for-media-stream
---use-fake-device-for-media-stream`) the whole Talk loop runs.
+--use-fake-device-for-media-stream`) the microphone and its level meter work too.
 
 ## Checks
 
@@ -197,23 +226,24 @@ Chromium's fake media flags (`--use-fake-ui-for-media-stream
 
 ## Not yet done
 
-- **Not yet run on a device.** It was built and checked as above, and the browser
-  preview was driven through the whole flow (new conversation, typed and spoken turns,
-  dictation, notes) at iPhone and iPad sizes. Microphone capture, `MediaRecorder` and
-  audio playback inside Tauri's WKWebView are the parts to verify on an iPhone first.
+- **Not yet run on a device, and not yet run against OpenAI.** It was built and checked
+  as above, and the browser preview was driven through the whole flow (new conversation,
+  text turns, a voice conversation begun by voice and one begun from text, typing into
+  voice, ending it and returning to text, notes) at iPhone and iPad sizes. The Realtime
+  connection (`voice_connect`, WebRTC inside Tauri's WKWebView, the event names above)
+  is written from OpenAI's documentation and is the first thing to try with a key on an
+  iPhone.
 - **`tauri ios dev` serves the page over http from the Mac's address**, which WebKit may
   not treat as a secure context; if `navigator.mediaDevices` is missing there, test voice
   with a build (`npm run ios:build`, or Run in Xcode), which loads the page from the app.
-- **Device speech recognition inside WKWebView** varies by iOS version. Settings → Voice
-  disables the choice where it isn't offered, and Talk says so.
-- **Speech-to-speech.** A realtime mode (OpenAI `gpt-realtime-2.1-mini`, Google's Gemini
-  Live) would be a third hearing-and-speaking service: the web view connects over WebRTC
-  or a WebSocket with a short-lived token minted by the Rust core (the key stays there),
-  `expertSystem` becomes its instructions, and its transcripts are appended to the
-  conversation as messages. Lower latency and true barge-in, but the expert is then the
-  voice model.
-- **A third-party list says `gpt-4o-mini-tts` and `gpt-4o-mini-transcribe` retire in
-  early 2027** (not confirmed on OpenAI's deprecations page). The model ids are settings,
-  so a successor can be added to `models.ts` without other changes.
+- **Where iOS plays the expert's voice** during a call-style audio session (speaker or
+  earpiece) needs checking on a device.
+- **When the person interrupts**, the expert's transcript can include words it hadn't
+  yet said.
+- **OpenAI's GPT-Live** (`gpt-live-1.1`, `POST /v1/live/sessions`) is a newer voice layer
+  that holds the conversation full duplex and hands reasoning to a separate backend
+  model: one OpenAI runs (`delegation.type: "responses"`), or one the app runs
+  (`"client"`), which could be Claude. It could replace or sit beside Realtime as a
+  second voice option; it isn't built.
 - The iPad hardware-keyboard hand-off from Nudge's `ios.rs` is not carried over; with a
   Magic Keyboard, tap into the composer once before typing.
