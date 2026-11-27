@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Merged by the Tauri CLI into the generated iOS Info.plist. Read from
+       the built app: a change needs a rebuild and reinstall, not a hot
+       reload. -->
+
+  <!-- The microphone, for talking with the expert and dictating notes.
+       Without this key iOS never asks, and getUserMedia fails. The web
+       view's own permission question is answered by wry, which grants
+       capture to the app's pages when no handler is set (wry's
+       WryWebViewUIDelegate), so only the system's prompt appears. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Sliding Doors listens while you talk with an expert or dictate a note. Recordings are sent for transcription only when you choose a transcription service that needs it.</string>
+  <!-- Device speech recognition (Settings → Voice → Device), which WebKit
+       hands to Apple's recognizer. -->
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Sliding Doors can turn what you say into text with the device's own speech recognition.</string>
+
+  <!-- From Nudge (Snorkle and Zotero Helper before it): trackpad and mouse
+       on the iPad. In landscape with a Magic Keyboard, two-finger scrolls
+       reached the web view turned a quarter round. Both settings are
+       needed: UIKit handing pointer events on natively, and a scene
+       manifest naming tao's scene delegate (tao 0.37 and later), without
+       which tao starts on the legacy path and the window is not created in
+       its scene's orientation. One window only. -->
+  <key>UIApplicationSupportsIndirectInputEvents</key>
+  <true/>
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Default Configuration</string>
+          <key>UISceneDelegateClassName</key>
+          <string>TaoSceneDelegate</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>
+</dict>
+</plist>

@@ -1,0 +1,33 @@
+/* The conversation list: the iPhone's home screen, the iPad's sidebar. */
+.conv-list { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
+.conv-list.in-sidebar { background: var(--bg-sidebar); }
+.list-head { display: flex; align-items: center; gap: 2px; padding: calc(var(--safe-top) + 8px) 10px 6px 18px; }
+.in-sidebar .list-head { padding-left: 8px; }
+.list-title { flex: 1; margin: 0; font-family: var(--read-font); font-size: 26px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-sidebar .list-title { font-size: 19px; }
+.list-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.list-foot { padding: 8px 14px calc(var(--safe-bottom) + 10px); border-top: 1px solid var(--border); }
+.wide-btn { width: 100%; }
+
+.conv-rows { list-style: none; margin: 0; padding: 4px 0 12px; }
+.conv-row { position: relative; display: flex; align-items: stretch; margin: 0 8px; border-radius: 12px; }
+.conv-row.active { background: var(--bg-active); }
+.conv-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; border: none; background: none; padding: 11px 6px 11px 12px; cursor: pointer; border-radius: 12px; }
+.conv-row:not(.active) .conv-open:hover { background: var(--bg-hover); }
+.conv-top { display: flex; align-items: baseline; gap: 10px; }
+.conv-role { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-when { flex: none; font-size: 12.5px; color: var(--muted); }
+.conv-field { font-size: 13px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-topic { font-size: 14px; color: var(--fg-soft); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.conv-notes { color: var(--muted); margin-right: 5px; vertical-align: -1px; display: inline-flex; }
+.conv-more { align-self: center; opacity: 0.7; }
+.conv-menu { right: 6px; top: 46px; }
+
+.list-empty { padding: 40px 26px; text-align: center; color: var(--fg-soft); }
+.list-empty svg { color: var(--accent); }
+.list-empty .lede { font-family: var(--read-font); font-size: 22px; line-height: 1.35; color: var(--fg); margin: 14px 0 12px; }
+.list-empty p { line-height: 1.55; margin: 0 0 22px; font-size: 15.5px; }
+.list-empty-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; max-width: 300px; margin: 0 auto; }
+.in-sidebar .list-empty { padding: 26px 16px; }
+.in-sidebar .list-empty .lede { font-size: 18px; }
+.list-none { color: var(--muted); font-size: 14px; padding: 14px 18px; margin: 0; }

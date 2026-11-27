@@ -1,0 +1,32 @@
+/* The arrangement of the screens. Narrow (the iPhone): one screen at a
+   time, each with its own head under the status bar. Wide (the iPad, a
+   Mac window): the list, the conversation, and the desk side by side. */
+.app { display: flex; height: 100%; width: 100%; }
+.app.narrow > * { flex: 1; min-width: 0; }
+
+.sidebar { flex: none; width: 300px; height: 100%; border-right: 1px solid var(--border); background: var(--bg-sidebar); }
+.rail { flex: none; width: 52px; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc(var(--safe-top) + 10px) 0 8px; background: var(--bg-sidebar); border-right: 1px solid var(--border); }
+.main { flex: 1; min-width: 0; height: 100%; display: flex; }
+.main > * { flex: 1; min-width: 0; }
+
+.conversation { display: flex; height: 100%; width: 100%; min-width: 0; }
+.conversation .chat { flex: 1; min-width: 0; }
+.desk-col { flex: none; height: 100%; min-width: 300px; max-width: 55%; background: var(--bg); }
+
+.resizer { flex: none; width: 1px; background: var(--border); position: relative; cursor: col-resize; z-index: 5; touch-action: none; }
+.resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: -6px; right: -6px; }
+.resizer:hover, .resizer:active { background: var(--accent); }
+
+.welcome { margin: auto; max-width: 460px; text-align: center; padding: 24px; color: var(--fg); }
+.welcome svg { color: var(--accent); }
+.welcome h1 { font-family: var(--read-font); font-size: 38px; margin: 10px 0 12px; letter-spacing: -0.01em; }
+.welcome p { color: var(--fg-soft); line-height: 1.55; margin: 0 0 22px; font-size: 16px; }
+
+/* Below about 1000px (an iPad upright), the sidebar would crowd the
+   conversation and the desk: it floats over them instead, and a tap
+   outside it, or opening a conversation, puts it away. */
+.sidebar-scrim { display: none; }
+@media (max-width: 1000px) {
+  .app.wide .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 100; box-shadow: var(--shadow); }
+  .app.wide .sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.15); }
+}

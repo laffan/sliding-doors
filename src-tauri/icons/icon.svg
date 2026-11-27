@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Sliding Doors: two panels drawn apart on a lit opening. The source of
+       every size in this folder (npx tauri icon). Full bleed: iOS rounds
+       the corners itself. -->
+  <defs>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6c27a"/>
+      <stop offset="1" stop-color="#c8553d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#211f1c"/>
+  <rect x="190" y="196" width="644" height="632" rx="14" fill="#2f2c28"/>
+  <rect x="404" y="226" width="216" height="572" fill="url(#light)"/>
+  <rect x="214" y="226" width="206" height="572" rx="8" fill="#f4f1eb"/>
+  <rect x="604" y="226" width="206" height="572" rx="8" fill="#e2ddd3"/>
+  <rect x="388" y="478" width="12" height="68" rx="6" fill="#8d877d"/>
+  <rect x="624" y="478" width="12" height="68" rx="6" fill="#8d877d"/>
+</svg>
