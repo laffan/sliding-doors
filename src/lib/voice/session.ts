@@ -13,17 +13,22 @@
 // conversation's order is the order things were said. Until then they show
 // as live items under the conversation.
 //
-// Text mode and voice mode don't mix: while a session is live, the composer
-// writes into it, and the text model isn't asked anything.
+// Text mode and voice mode don't mix: a question typed while a session is
+// live ends the session (what was said is kept) and goes to the text model,
+// which answers in text; the Voice panel then offers to resume. Resuming,
+// or changing the voice, starts a new session that is told the
+// conversation so far (OpenAI won't change a session's voice once it has
+// spoken).
 import { newId, updateConversation } from "../conversations";
 import { logVoice } from "../ai/usage";
 import { realtimeCost, transcribeCost, type RealtimeUsage } from "../ai/models";
-import { voicePrefs, voiceReady } from "../settings";
+import { patchVoice, voicePrefs, voiceReady } from "../settings";
 import { errorText, toast, useApp, type LiveItem } from "../store";
 import { isTauri } from "../tauri";
 import type { ChatMessage } from "../types";
 import { hintsFor, voiceInstructions } from "./instructions";
 import { connectPreview } from "./preview";
+import { stopReading } from "./speak";
 import { connectRealtime, type RealtimeEvent, type Transport } from "./transport";
 
 interface Item extends LiveItem {
@@ -76,6 +81,7 @@ export async function startVoice(): Promise<void> {
     toast("Wait for the text reply to finish, or stop it, before starting voice");
     return;
   }
+  stopReading();
   const v = voicePrefs(app.settings);
   const { instructions, pending } = voiceInstructions(conv);
   const config = {
@@ -107,7 +113,7 @@ export async function startVoice(): Promise<void> {
   setVoice({ phase: "connecting", turn: "listening", level: 0, muted: false, error: "", live: [] });
   try {
     const handlers = { onEvent: (e: RealtimeEvent) => session === s && handle(s, e), onClose: (why: string) => session === s && endVoice(why) };
-    s.transport = isTauri ? await connectRealtime(config, handlers) : await connectPreview(config, handlers);
+    s.transport = isTauri ? await connectRealtime(config, handlers, { microphone: true }) : await connectPreview(config, handlers, { microphone: true });
   } catch (e) {
     if (session === s) session = null;
     setVoice({ phase: "off", error: errorText(e) });
@@ -146,14 +152,14 @@ export function endVoice(error = ""): void {
   setVoice({ phase: "off", turn: "listening", level: 0, muted: false, error, live: [] });
 }
 
-/** Type into the voice conversation: the expert answers aloud. */
-export function sendVoiceText(text: string): void {
-  const s = session;
-  const t = text.trim();
-  if (!s?.transport || !t) return;
-  if (s.responding) interrupt();
-  s.transport.send({ type: "conversation.item.create", item: { id: itemId(), type: "message", role: "user", content: [{ type: "input_text", text: t }] } });
-  s.transport.send({ type: "response.create" });
+/** Change the voice: saved for the next session, and if one is live it
+ *  is started again in the new voice, carrying on the conversation. */
+export async function changeVoice(voice: string): Promise<void> {
+  await patchVoice({ voice });
+  if (!session) return;
+  endVoice();
+  await startVoice();
+  if (useApp.getState().voice.phase !== "off") toast(`Now speaking as ${voice.charAt(0).toUpperCase() + voice.slice(1)}`);
 }
 
 /** Stop the expert mid-answer. */
@@ -298,7 +304,12 @@ function responseDone(s: Session, r: { status?: string; output?: { id?: string }
 }
 
 function addCost(s: Session, usd: number): void {
-  if (usd > 0) void updateConversation(s.convId, (c) => ({ ...c, voiceUsd: (c.voiceUsd ?? 0) + usd }));
+  addVoiceCost(s.convId, usd);
+}
+
+/** Add to a conversation's voice cost (a session's replies, a reading). */
+export function addVoiceCost(convId: string, usd: number): void {
+  if (usd > 0) void updateConversation(convId, (c) => ({ ...c, voiceUsd: (c.voiceUsd ?? 0) + usd }));
 }
 
 /** Move the turns that are complete, from the front, into the

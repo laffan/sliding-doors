@@ -6,6 +6,10 @@
 // directly between the web view and OpenAI. The data channel carries the
 // session's events both ways as JSON (lib/voice/session.ts reads them).
 //
+// Without the microphone (reading a reply aloud, a voice sample) the
+// connection sends a silent track instead, so no permission is asked, and
+// the session's turn detection is off.
+//
 // In a plain browser (the preview) there is no Rust core and no key: a
 // stand-in (preview.ts) plays the same events.
 import { invoke } from "../tauri";
@@ -17,10 +21,28 @@ export interface Transport {
   /** The microphone's level, 0–1. */
   level: () => number;
   mute: (on: boolean) => void;
+  /** The expert's audio as it arrives (for keeping a copy of a reading). */
+  remote: () => MediaStream | null;
   close: () => void;
 }
 
 export type Handlers = { onEvent: (e: RealtimeEvent) => void; onClose: (why: string) => void };
+
+export interface ConnectOptions {
+  /** Open the microphone (a conversation), or send silence (a reading). */
+  microphone: boolean;
+}
+
+function audioContextCtor(): typeof AudioContext {
+  return window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+}
+
+/** A track of silence, for a connection that only listens. */
+function silentStream(): { stream: MediaStream; stop: () => void } {
+  const ctx = new (audioContextCtor())();
+  const dest = ctx.createMediaStreamDestination();
+  return { stream: dest.stream, stop: () => void ctx.close().catch(() => {}) };
+}
 
 type SessionType = "auto" | "playback" | "play-and-record";
 
@@ -49,8 +71,7 @@ export async function openMicrophone(): Promise<MediaStream> {
 
 /** The microphone's level, read on demand. */
 export function levelMeter(stream: MediaStream): { read: () => number; stop: () => void } {
-  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new Ctor();
+  const ctx = new (audioContextCtor())();
   void ctx.resume().catch(() => {});
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
@@ -71,9 +92,10 @@ export function levelMeter(stream: MediaStream): { read: () => number; stop: () 
   };
 }
 
-export async function connectRealtime(session: object, h: Handlers): Promise<Transport> {
-  setAudioSession("play-and-record");
-  const mic = await openMicrophone();
+export async function connectRealtime(session: object, h: Handlers, opts: ConnectOptions = { microphone: true }): Promise<Transport> {
+  setAudioSession(opts.microphone ? "play-and-record" : "playback");
+  const silent = opts.microphone ? null : silentStream();
+  const mic = silent ? silent.stream : await openMicrophone();
   const pc = new RTCPeerConnection();
   const speaker = document.createElement("audio");
   speaker.autoplay = true;
@@ -86,6 +108,7 @@ export async function connectRealtime(session: object, h: Handlers): Promise<Tra
     if (closed) return;
     closed = true;
     meter?.stop();
+    silent?.stop();
     mic.getTracks().forEach((t) => t.stop());
     pc.getSenders().forEach((s) => s.track?.stop());
     pc.close();
@@ -122,13 +145,14 @@ export async function connectRealtime(session: object, h: Handlers): Promise<Tra
     const answer = await invoke<string>("voice_connect", { request: { sdp: offer.sdp, session } });
     await pc.setRemoteDescription({ type: "answer", sdp: answer });
     await opened;
-    meter = levelMeter(mic);
+    if (opts.microphone) meter = levelMeter(mic);
     return {
       send: (e) => channel.readyState === "open" && channel.send(JSON.stringify(e)),
       level: () => (meter && track.enabled ? meter.read() : 0),
       mute: (on) => {
         track.enabled = !on;
       },
+      remote: () => (speaker.srcObject as MediaStream | null) ?? null,
       close,
     };
   } catch (e) {

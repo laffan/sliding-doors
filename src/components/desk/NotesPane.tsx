@@ -1,6 +1,8 @@
 // The notes kept alongside a conversation: what the person wants to keep
-// of what the expert said (saved from the replies), and their own
-// thoughts. Saved with the conversation, and copied out with it.
+// of what the expert said (saved from the replies, or words selected in
+// them), and their own thoughts. Saved with the conversation, and copied
+// out with it. Topics covered, an outline of the conversation, folds out
+// at the foot.
 import { useEffect, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import { createNotesEditor, syncNotes, wordCount } from "../../editor/notes";
@@ -8,6 +10,7 @@ import { updateCurrent } from "../../lib/conversations";
 import { useApp, usePrefs } from "../../lib/store";
 import { CopyIcon } from "../Icons";
 import { copyText } from "../chat/MessageBubble";
+import { TopicsCovered } from "./TopicsCovered";
 
 export function NotesPane() {
   const id = useApp((s) => s.current?.id);
@@ -51,6 +54,7 @@ export function NotesPane() {
         </button>
       </div>
       <div className="notes-editor" ref={host} />
+      <TopicsCovered />
     </div>
   );
 }

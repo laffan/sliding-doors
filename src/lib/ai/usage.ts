@@ -1,14 +1,15 @@
 // The usage log (Settings → Usage, after Nudge's and Snorkle's): one entry
 // per request, kept by the Rust core (src-tauri/src/usage.rs), totalled
-// here by model and by local day. Three kinds of request, all counted in
+// here by model and by local day. Five kinds of request, all counted in
 // tokens: the expert's replies in text, its replies in a voice
-// conversation (Realtime), and the transcription of what the person says
-// there. Costs are estimates from the price table in models.ts. Nothing
+// conversation (Realtime), the transcription of what the person says
+// there, replies read aloud (Realtime, and voice samples), and the
+// outline of topics covered. Costs are estimates from the price table in models.ts. Nothing
 // about what was said is kept.
 import { invoke } from "../tauri";
 import type { Provider, Usage } from "../types";
 
-export type UsageUse = "chat" | "voice" | "transcribe";
+export type UsageUse = "chat" | "voice" | "transcribe" | "read" | "outline";
 
 export interface UsageEvent {
   atMs: number;
@@ -24,10 +25,10 @@ export interface UsageEvent {
   priced: boolean;
 }
 
-export function logChat(provider: Provider, model: string, u: Usage, costUsd: number): void {
+export function logChat(provider: Provider, model: string, u: Usage, costUsd: number, use: "chat" | "outline" = "chat"): void {
   add({
     atMs: Date.now(),
-    use: "chat",
+    use,
     provider,
     model,
     input: u.inputTokens + u.cachedInputTokens + u.cacheWriteTokens,
@@ -40,7 +41,7 @@ export function logChat(provider: Provider, model: string, u: Usage, costUsd: nu
 
 /** A Realtime response (use "voice") or the transcription of one of the
  *  person's turns (use "transcribe"). */
-export function logVoice(use: "voice" | "transcribe", model: string, input: number, output: number, cached: number, costUsd: number): void {
+export function logVoice(use: "voice" | "transcribe" | "read", model: string, input: number, output: number, cached: number, costUsd: number): void {
   add({ atMs: Date.now(), use, provider: "openai", model, input, output, cached, costUsd, priced: costUsd > 0 || input + output === 0 });
 }
 

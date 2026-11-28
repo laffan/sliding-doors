@@ -31,17 +31,22 @@ separate modes, each on its provider's own API ([below](#text-mode-and-voice-mod
   underneath to pick from, and **Reword** lets you ask it your own way. **Begin**
   asks it.
 - **The conversation.** The opening question as a card at the head, then the
-  conversation: one transcript for everything said, typed or spoken. Under the expert's
-  latest text reply, follow-ups for keeping up with an expert (*Simpler, please*, *An
-  example*, *Go deeper*, *Where do experts disagree?*, *What do outsiders get wrong?*)
-  and the role's **next topic**. Each reply can be saved to your notes (the whole reply,
-  or just the words you've selected in it) or copied. The **⋯** menu copies the
-  conversation and notes as Markdown, and shows what the conversation has cost.
+  conversation: one transcript for everything said, typed or spoken. Under each of the
+  expert's replies: **Save to notes**, **Copy**, and **Read aloud** (in the chosen
+  voice). Select any words in the conversation and a **Send to notes** button appears
+  just above them. Under the latest text reply, follow-ups for keeping up with an
+  expert (*Simpler, please*, *An example*, *Go deeper*, *Where do experts disagree?*,
+  *What do outsiders get wrong?*) and the role's **next topic**. The **⋯** menu copies
+  the conversation and notes as Markdown, and shows what the conversation has cost.
 - **The desk.** On the iPhone, the dock at the foot of the conversation, with three
   tabs: **Type**, **Voice**, and **Notes**. On the iPad, a column to the right of the
   conversation with Voice above Notes, so you can talk and write at once.
   - **Notes** are kept with each conversation, as Markdown. Passages saved from the
-    replies arrive as quotations.
+    conversation arrive as quotations, with who said them.
+  - **Topics covered**, folded at the foot of the notes: open it for an outline of the
+    conversation so far, made by the text model. Each topic and point is a link that
+    scrolls the conversation to where it came up. It is made when first opened and
+    kept up to date while open; **Refresh** remakes it.
 
 ## Text mode and voice mode
 
@@ -55,9 +60,10 @@ spoken by the device's voices, and nothing is dictated into text.
   Realtime model hears you, decides when you've finished, and answers aloud itself
   (speech to speech, no separate transcription or text-to-speech steps). You can
   interrupt it by speaking. While voice is on, the transcript fills in as you go (your
-  side is written down by a transcription model, the expert's as it speaks), and the
-  composer **types into the voice conversation**: the expert answers what you type
-  aloud. The text model isn't asked anything until you end voice.
+  side is written down by a transcription model, the expert's as it speaks).
+  - **Typing a question pauses voice**: the voice session ends (everything said is
+    kept), the text model answers in text, and the Voice panel reads **Resume voice
+    conversation**. Resuming carries on from the whole transcript.
   - Start it from the **Voice** tab (or column), or with **Begin by voice** on a new
     conversation, where the expert answers the opening question aloud.
   - The voice session is told the expert's instructions and the conversation so far,
@@ -65,6 +71,9 @@ spoken by the device's voices, and nothing is dictated into text.
     mode reads the voice turns as part of the conversation.
   - **Voice** shows who is speaking and the microphone's level; **Mute**, tap the
     button to stop the expert mid-answer, **End voice**.
+  - **Change the voice** from the Voice panel at any time. OpenAI fixes a session's
+    voice once it has spoken, so a live conversation reconnects in the new voice and
+    carries on from the transcript (a second or two).
 - **Anthropic doesn't offer a voice API** (as of November 2026: no audio input,
   output or realtime session in the Claude API). Claude answers in text mode; voice
   mode is OpenAI's.
@@ -82,6 +91,14 @@ cost.
 | Voice | `gpt-realtime-2.1` | audio $32 in / $64 out (cached in $0.40); text $4 / $24 | 10¢ a minute |
 | Your side of the transcript | `gpt-4o-mini-transcribe` (or `gpt-4o-transcribe`) | $1.25 in / $5 out | 0.3¢ a minute |
 
+**Read aloud** and the **voice samples** also use the Realtime API, with the voice model
+chosen in Settings → Voice, so they sound as the voice does in a conversation. (OpenAI's
+text-to-speech models shut down on January 6, 2027, and OpenAI points to the Realtime
+API instead.) A reply of 200 words costs roughly 4¢ to read with the mini model; a sample
+costs a fraction of a cent. Each is kept once heard, so playing it again is free until
+the app closes. **Topics covered** is made by the text model and costs about as much as
+a reply.
+
 The per-minute figures are my estimates, not OpenAI's: OpenAI counts a token per 100 ms
 of your audio and per 50 ms of the model's, and each reply re-reads the conversation,
 mostly at the cached rate.
@@ -90,11 +107,12 @@ mostly at the cached rate.
 
 - **AI.** An Anthropic and an OpenAI key (Save, Test, Remove; a saved key is never
   shown again), the service and model that answer in text, and Claude's effort.
-- **Voice.** The Realtime model and its voice (Marin by default), the model that
-  transcribes your side, how soon the expert takes its turn after you pause, and noise
+- **Voice.** The Realtime model, and its voice (Marin by default) from a list where
+  each voice has a **Sample** to hear it; the model that transcribes your side, how soon the expert takes its turn after you pause, and noise
   reduction for a phone held close or a device at arm's length.
 - **Usage.** Estimated cost by model and by day, in tokens: the expert in text, the
-  expert in voice, and the transcription of your side in voice.
+  expert in voice, the transcription of your side, Read aloud and samples, and Topics
+  covered.
 - **Appearance.** Theme, text sizes, and whether the follow-ups show.
 
 ## Build

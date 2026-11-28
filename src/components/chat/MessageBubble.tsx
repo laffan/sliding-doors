@@ -1,8 +1,10 @@
 // One message of the conversation. The opening question shows as a card
 // at the head; the person's messages as bubbles; the expert's replies as
-// Markdown, with their tools: save to notes (the whole reply, or the words
-// selected in it) and copy. Turns from a voice conversation carry a small
-// microphone, and the expert's name the Realtime model that spoke them.
+// Markdown, with their tools: save to notes, copy, read aloud (in the
+// chosen Realtime voice, lib/voice/speak.ts). Words selected in any message
+// get a Send to notes button of their own (SelectionAction.tsx). Turns from
+// a voice conversation carry a small microphone, and the expert's name the
+// Realtime model that spoke them.
 // Unlike Nudge, where the guide's words stay out of the writer's document,
 // here the expert's words are the material worth keeping.
 import { memo, useMemo } from "react";
@@ -10,9 +12,13 @@ import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { modelLabel, realtimeLabel } from "../../lib/ai/models";
 import { appendToNotes } from "../../lib/conversations";
+import { readingManner } from "../../lib/ai/prompts";
+import { voicePrefs } from "../../lib/settings";
 import { useApp, type LiveItem } from "../../lib/store";
 import type { ChatMessage } from "../../lib/types";
-import { CopyIcon, MicIcon, SaveNoteIcon } from "../Icons";
+import { addVoiceCost } from "../../lib/voice/session";
+import { toggleRead } from "../../lib/voice/speak";
+import { CopyIcon, MicIcon, SaveNoteIcon, SpeakerIcon, Spinner, StopIcon } from "../Icons";
 
 export function copyText(text: string): void {
   void navigator.clipboard?.writeText(text).catch(() => {
@@ -25,14 +31,15 @@ export function copyText(text: string): void {
   });
 }
 
-/** A passage of the expert's, as it goes into the notes. */
+/** A passage of the conversation, as it goes into the notes: quoted, with
+ *  who said it (when one person did). */
 export function asNote(text: string, who: string): string {
   const quoted = text
     .trim()
     .split("\n")
     .map((l) => (l.trim() ? `> ${l}` : ">"))
     .join("\n");
-  return `${quoted}\n> — ${who}`;
+  return who ? `${quoted}\n> — ${who}` : quoted;
 }
 
 export function ReplyMarkdown({ content }: { content: string }) {
@@ -61,22 +68,50 @@ export function ReplyMarkdown({ content }: { content: string }) {
   );
 }
 
-export function OpenerCard({ topic, question }: { topic: string; question: string }) {
+export function OpenerCard({ topic, question, id }: { topic: string; question: string; id?: string }) {
   return (
-    <div className="opener-head">
+    <div className="opener-head" data-msg={id}>
       <div className="opener-label">Opening question · {topic}</div>
       <p className="opener-question">{question}</p>
     </div>
   );
 }
 
-export const MessageBubble = memo(function MessageBubble({ message, who, selection }: { message: ChatMessage; who: string; selection?: string }) {
+/** Read aloud: in the chosen voice, through OpenAI's Realtime API; off
+ *  while a voice conversation is live, and without an OpenAI key. */
+function ReadAloud({ message, role }: { message: ChatMessage; role: string }) {
+  const state = useApp((s) => (s.reading?.id === message.id ? s.reading.state : null));
+  const live = useApp((s) => s.voice.phase !== "off");
+  const openai = useApp((s) => s.keys.openai);
+  const why = !openai ? "Read aloud needs an OpenAI key (Settings → AI)" : live ? "End the voice conversation to read aloud" : undefined;
+  const read = () => {
+    const app = useApp.getState();
+    const v = voicePrefs(app.settings);
+    const convId = app.current?.id;
+    void toggleRead({
+      id: message.id,
+      text: message.content,
+      voice: v.voice,
+      model: v.model,
+      manner: readingManner(role),
+      onCost: (usd) => convId && addVoiceCost(convId, usd),
+    });
+  };
+  return (
+    <button title={why ?? (state ? "Stop reading" : "Read aloud")} disabled={Boolean(why)} onClick={read}>
+      {state === "connecting" ? <Spinner size={12} /> : state === "playing" ? <StopIcon size={13} /> : <SpeakerIcon size={15} />}
+      {state === "playing" ? "Stop" : "Read aloud"}
+    </button>
+  );
+}
+
+export const MessageBubble = memo(function MessageBubble({ message, who }: { message: ChatMessage; who: string }) {
   const toast = useApp((s) => s.toast);
   const voice = message.via === "voice";
 
   if (message.role === "user") {
     return (
-      <div className="msg msg-user">
+      <div className="msg msg-user" data-msg={message.id}>
         <div className="msg-user-body">
           {voice && (
             <span className="msg-via" title="In a voice conversation">
@@ -90,25 +125,20 @@ export const MessageBubble = memo(function MessageBubble({ message, who, selecti
   }
 
   const save = () => {
-    appendToNotes(asNote(selection || message.content, who));
-    if (selection) window.getSelection()?.removeAllRanges();
-    toast(selection ? "Selection saved to notes" : "Saved to notes");
+    appendToNotes(asNote(message.content, who));
+    toast("Saved to notes");
   };
   return (
-    <div className={`msg msg-expert${selection ? " selecting" : ""}${voice ? " spoken" : ""}`} data-msg={message.id}>
+    <div className={`msg msg-expert${voice ? " spoken" : ""}`} data-msg={message.id}>
       <ReplyMarkdown content={message.content} />
       <div className="msg-tools">
-        <button
-          title={selection ? "Save the selected words to notes" : "Save to notes"}
-          // The press mustn't clear the selection it's about to save.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={save}
-        >
-          <SaveNoteIcon size={14} /> {selection ? "Save selection" : "Save to notes"}
+        <button title="Save to notes" onClick={save}>
+          <SaveNoteIcon size={14} /> Save to notes
         </button>
         <button title="Copy" aria-label="Copy" onClick={() => copyText(message.content)}>
           <CopyIcon size={14} />
         </button>
+        <ReadAloud message={message} role={who} />
         {message.model && (
           <span className="msg-model">
             {voice && <MicIcon size={11} />} {voice ? realtimeLabel(message.model) : modelLabel(message.model)}

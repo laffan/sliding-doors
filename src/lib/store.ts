@@ -62,6 +62,11 @@ interface AppState {
   settingsTab: SettingsTab | null;
   desk: DeskTab;
   voice: VoiceState;
+  /** What is being read aloud (a reply's id, or a voice sample's), and
+   *  whether it is still connecting or playing (lib/voice/speak.ts). */
+  reading: { id: string; state: "connecting" | "playing" } | null;
+  /** A message to scroll the conversation to (Topics covered). */
+  focusRequest: { id: string; nonce: number } | null;
   toasts: Toast[];
 
   setSettings: (s: Settings) => void;
@@ -74,6 +79,8 @@ interface AppState {
   closeSettings: () => void;
   setDesk: (d: DeskTab) => void;
   setVoice: (patch: Partial<VoiceState>) => void;
+  setReading: (r: AppState["reading"]) => void;
+  focusMessage: (id: string) => void;
   toast: (text: string, kind?: "info" | "error") => void;
   dismissToast: (id: number) => void;
 }
@@ -90,6 +97,8 @@ export const useApp = create<AppState>((set, get) => ({
   settingsTab: null,
   desk: "type",
   voice: { phase: "off", turn: "listening", level: 0, muted: false, error: "", live: [] },
+  reading: null,
+  focusRequest: null,
   toasts: [],
 
   setSettings: (settings) => set({ settings }),
@@ -102,6 +111,8 @@ export const useApp = create<AppState>((set, get) => ({
   closeSettings: () => set({ settingsTab: null }),
   setDesk: (desk) => set({ desk }),
   setVoice: (patch) => set({ voice: { ...get().voice, ...patch } }),
+  setReading: (reading) => set({ reading }),
+  focusMessage: (id) => set({ focusRequest: { id, nonce: Date.now() + Math.random() } }),
   toast: (text, kind = "info") => {
     const id = ++toastId;
     set({ toasts: [...get().toasts, { id, text, kind }] });

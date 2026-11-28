@@ -4,8 +4,9 @@
 // tested without OpenAI. It hears one scripted turn shortly after it
 // starts, answers whatever is typed into it, and, like the real service,
 // reports the person's transcript a little after the expert has begun to
-// answer.
-import type { Handlers, RealtimeEvent, Transport } from "./transport";
+// answer. A reading (no microphone) reads back the text it was given,
+// silently.
+import type { ConnectOptions, Handlers, RealtimeEvent, Transport } from "./transport";
 import { levelMeter, openMicrophone } from "./transport";
 
 const HEARD = ["What's something you understand now that took you years to see?", "How would you explain that to someone on their first day?"];
@@ -19,15 +20,18 @@ function scripted(instructions: string, n: number): string {
   return `${lines[n % lines.length]} (A scripted voice reply: the preview has no connection to OpenAI.)`;
 }
 
-export async function connectPreview(session: { instructions?: string; model?: string }, h: Handlers): Promise<Transport> {
+export async function connectPreview(session: { instructions?: string; model?: string }, h: Handlers, opts: ConnectOptions = { microphone: true }): Promise<Transport> {
   let stream: MediaStream | null = null;
   let meter: ReturnType<typeof levelMeter> | null = null;
-  try {
-    stream = await openMicrophone();
-    meter = levelMeter(stream);
-  } catch {
-    // the preview runs without a microphone too
+  if (opts.microphone) {
+    try {
+      stream = await openMicrophone();
+      meter = levelMeter(stream);
+    } catch {
+      // the preview runs without a microphone too
+    }
   }
+  let lastTyped = "";
   let closed = false;
   let muted = false;
   let lastId: string | null = null;
@@ -53,7 +57,7 @@ export async function connectPreview(session: { instructions?: string; model?: s
     later(500, () => {
       addItem({ id: itemId, type: "message", role: "assistant", content: [] });
       emit({ type: "output_audio_buffer.started" });
-      const text = scripted(session.instructions ?? "", replies++);
+      const text = opts.microphone ? scripted(session.instructions ?? "", replies++) : lastTyped;
       const words = text.split(/(?<= )/);
       words.forEach((w, i) =>
         later(i * 45, () => {
@@ -95,12 +99,16 @@ export async function connectPreview(session: { instructions?: string; model?: s
   };
 
   later(300, () => emit({ type: "session.created", session: { model: session.model } }));
-  later(2500, speak);
+  if (opts.microphone) later(2500, speak);
 
   return {
     send: (e) => {
       const ev = e as { type: string; item?: Record<string, unknown> };
-      if (ev.type === "conversation.item.create" && ev.item) addItem({ id: ev.item.id ?? id("item"), ...ev.item });
+      if (ev.type === "conversation.item.create" && ev.item) {
+        const content = (ev.item.content ?? []) as { text?: string }[];
+        lastTyped = content.map((c) => c.text ?? "").join(" ");
+        addItem({ id: ev.item.id ?? id("item"), ...ev.item });
+      }
       else if (ev.type === "response.create") later(50, respond);
       else if (ev.type === "response.cancel" && responding) responding.cancel = true;
     },
@@ -108,6 +116,7 @@ export async function connectPreview(session: { instructions?: string; model?: s
     mute: (on) => {
       muted = on;
     },
+    remote: () => null,
     close: () => {
       closed = true;
       timers.forEach(clearTimeout);

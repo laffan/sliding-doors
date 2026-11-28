@@ -23,6 +23,7 @@ import { Resizer } from "../Resizer";
 import { Desk, Dock } from "../desk/Desk";
 import { Composer } from "./Composer";
 import { LiveBubble, MessageBubble, OpenerCard, StreamingBubble, copyText } from "./MessageBubble";
+import { SelectionAction } from "./SelectionAction";
 
 function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
   const [menu, setMenu] = useState(false);
@@ -110,28 +111,6 @@ function FollowUps({ conv }: { conv: Conversation }) {
   );
 }
 
-/** Words selected inside one of the expert's replies, and which reply:
- *  its Save button then saves just those. */
-function useExpertSelection(): { id: string; text: string } | null {
-  const [sel, setSel] = useState<{ id: string; text: string } | null>(null);
-  useEffect(() => {
-    const replyOf = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>(".msg-expert[data-msg]") ?? null;
-    const onChange = () => {
-      const s = window.getSelection();
-      let next: { id: string; text: string } | null = null;
-      if (s && !s.isCollapsed) {
-        const at = replyOf(s.anchorNode);
-        const text = s.toString().trim();
-        if (at && at === replyOf(s.focusNode) && text) next = { id: at.dataset.msg!, text };
-      }
-      setSel((prev) => (prev?.id === next?.id && prev?.text === next?.text ? prev : next));
-    };
-    document.addEventListener("selectionchange", onChange);
-    return () => document.removeEventListener("selectionchange", onChange);
-  }, []);
-  return sel;
-}
-
 function Messages({ conv }: { conv: Conversation }) {
   const streaming = useApp((s) => (s.streaming && s.streaming.convId === conv.id ? s.streaming : null));
   const anyStreaming = useApp((s) => Boolean(s.streaming));
@@ -139,8 +118,8 @@ function Messages({ conv }: { conv: Conversation }) {
   const live = useApp((s) => s.voice.live);
   const voiceOn = useApp((s) => s.voice.phase !== "off");
   const fontSize = usePrefs((s) => s.chatFontSize);
-  const selected = useExpertSelection();
   const scroller = useRef<HTMLDivElement>(null);
+  const focus = useApp((s) => s.focusRequest);
   const stick = useRef(true);
   const messages = conv.messages;
 
@@ -156,39 +135,54 @@ function Messages({ conv }: { conv: Conversation }) {
   useEffect(() => {
     stick.current = true;
   }, [conv.id]);
+  // Topics covered: scroll to the message an item points at, and light it.
+  useEffect(() => {
+    const el = focus && scroller.current?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(focus.id)}"]`);
+    if (!el) return;
+    stick.current = false;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+    const t = setTimeout(() => el.classList.remove("flash"), 1800);
+    return () => clearTimeout(t);
+  }, [focus]);
 
   const last = messages[messages.length - 1];
   // In voice mode the session answers; "No reply yet" is text mode's.
   const awaiting = last?.role === "user" && !streaming && !voiceOn;
   const who = conv.role;
   return (
-    <div
-      className="chat-scroll"
-      ref={scroller}
-      style={{ "--chat-font-size": `${fontSize}px` } as React.CSSProperties}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-      }}
-    >
-      <OpenerCard topic={conv.topic} question={conv.question} />
-      {messages.map((m) =>
-        m.kind === "opener" ? null : <MessageBubble key={m.id} message={m} who={who} selection={selected?.id === m.id ? selected.text : undefined} />,
-      )}
-      {streaming && <StreamingBubble text={streaming.text} status={streaming.status} />}
-      {live.map((item) => (
-        <LiveBubble key={item.id} item={item} />
-      ))}
-      {awaiting && (
-        <div className="msg-retry">
-          No reply yet.{" "}
-          <button className="link" disabled={anyStreaming} onClick={() => void (messages.length === 1 ? askForReply() : retryLast())}>
-            <RetryIcon size={12} /> Ask again
-          </button>
-        </div>
-      )}
-      {showPrompts && last?.role === "assistant" && !anyStreaming && !voiceOn && <FollowUps conv={conv} />}
-    </div>
+    <>
+      <div
+        className="chat-scroll"
+        ref={scroller}
+        style={{ "--chat-font-size": `${fontSize}px` } as React.CSSProperties}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}
+      >
+        <OpenerCard topic={conv.topic} question={conv.question} id={messages.find((m) => m.kind === "opener")?.id} />
+        {messages.map((m) =>
+          m.kind === "opener" ? null : <MessageBubble key={m.id} message={m} who={who} />,
+        )}
+        {streaming && <StreamingBubble text={streaming.text} status={streaming.status} />}
+        {live.map((item) => (
+          <LiveBubble key={item.id} item={item} />
+        ))}
+        {awaiting && (
+          <div className="msg-retry">
+            No reply yet.{" "}
+            <button className="link" disabled={anyStreaming} onClick={() => void (messages.length === 1 ? askForReply() : retryLast())}>
+              <RetryIcon size={12} /> Ask again
+            </button>
+          </div>
+        )}
+        {showPrompts && last?.role === "assistant" && !anyStreaming && !voiceOn && <FollowUps conv={conv} />}
+      </div>
+      <SelectionAction scroller={scroller} role={who} />
+    </>
   );
 }
 

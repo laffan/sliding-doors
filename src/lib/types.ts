@@ -94,9 +94,27 @@ export interface Conversation {
   messages: ChatMessage[];
   /** The notes taken alongside, as Markdown. */
   notes: string;
-  /** What the conversation has cost: in text mode, and in voice mode. */
+  /** What the conversation has cost: in text mode, and in voice mode
+   *  (conversation, readings aloud). */
   costUsd: number;
   voiceUsd: number;
+  /** Topics covered (lib/ai/outline.ts): made by the text model, and how
+   *  many messages it had seen. */
+  outline?: Outline | null;
+}
+
+export interface OutlineItem {
+  title: string;
+  /** The message where it is first discussed. */
+  messageId: string;
+  children: OutlineItem[];
+}
+
+export interface Outline {
+  items: OutlineItem[];
+  messages: number;
+  model: string;
+  ts: number;
 }
 
 export interface ConversationSummary {

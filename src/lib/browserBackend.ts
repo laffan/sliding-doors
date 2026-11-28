@@ -122,6 +122,7 @@ export async function browserStream(cmd: string, args: Record<string, unknown>, 
   if (cmd !== "ai_chat") throw new Error(`“${cmd}” is only available in the app`);
   stopped = false;
   const req = args.request as { model: string; system: string; messages: { role: string; content: string }[] };
+  if (req.system.startsWith("You outline conversations")) return scriptedOutline(req.messages[0]?.content ?? "", req.model, onEvent);
   const who = /You are speaking as an? (.+?) with decades of practice in (.+?):/.exec(req.system);
   const turn = req.messages.filter((m) => m.role === "assistant").length;
   const text = scripted(who?.[1] ?? "", who?.[2] ?? "", turn);
@@ -140,4 +141,18 @@ export async function browserStream(cmd: string, args: Record<string, unknown>, 
     model: req.model || "preview",
     stop: stopped ? "stopped" : "end_turn",
   });
+}
+
+/** The preview's outline: each of the person's messages a topic, each of
+ *  the expert's a point under it (its first words). */
+function scriptedOutline(transcript: string, model: string, onEvent: (e: unknown) => void): Promise<void> {
+  const lines: string[] = [];
+  for (const m of transcript.matchAll(/^\[(\d+)\] (Person|Expert): (.+)$/gm)) {
+    const words = m[3].replace(/[_*]/g, "").split(/\s+/).slice(0, 6).join(" ").replace(/[,.;:?!]+$/, "");
+    lines.push(m[2] === "Person" ? `- [${m[1]}] ${words}` : `  - [${m[1]}] ${words}`);
+  }
+  const text = lines.join("\n");
+  onEvent({ type: "delta", text } satisfies StreamEvent);
+  onEvent({ type: "done", usage: { inputTokens: transcript.length >> 2, outputTokens: text.length >> 2, cachedInputTokens: 0, cacheWriteTokens: 0 }, model: model || "preview", stop: "end_turn" } satisfies StreamEvent);
+  return new Promise((r) => setTimeout(r, 300));
 }

@@ -60,11 +60,13 @@ src/
     chat/ChatPanel.tsx      head and menu, the opening card, messages (and a live voice
                             session's turns), follow-ups; the wide and narrow arrangements
     chat/MessageBubble.tsx  a message; the expert's tools (save, copy); live voice turns
-    chat/Composer.tsx       typing: to the text model, or into a live voice session
+    chat/Composer.tsx       typing, always to the text model (pauses a live voice session)
+    chat/SelectionAction.tsx  Send to notes, above words selected in the conversation
     desk/Desk.tsx           the desk column (wide) and the dock with its tabs (narrow)
     desk/VoicePanel.tsx     voice mode's controls: start, who's speaking, mute, stop the
                             expert, end
     desk/NotesPane.tsx      the notes editor
+    desk/TopicsCovered.tsx  the outline at the foot of the notes; its links
     settings/               SettingsDialog (+ Appearance), AiSettings, VoiceSettings,
                             UsageSettings
   editor/notes.ts           CodeMirror for the notes; syncing saved passages in
@@ -86,12 +88,14 @@ src/
     ai/chat.ts              text mode: send, ask for a reply, stream it, stop
     ai/models.ts            text, Realtime and transcription models and prices
     ai/usage.ts             the usage log, by model and by day
+    ai/outline.ts           Topics covered: the text model's outline, parsed and linked
     voice/session.ts        voice mode: start, end, type into it, mute, interrupt; the
                             Realtime events → an ordered transcript → messages; costs
     voice/transport.ts      the WebRTC connection (microphone, the expert's audio, the
                             "oai-events" data channel); the level meter; audioSession
     voice/instructions.ts   what a voice session is told: the expert, SPEAKING, the
                             conversation so far; transcription hints
+    voice/speak.ts          Read aloud and voice samples, through Realtime; kept recordings
     voice/preview.ts        a scripted Realtime service for the browser preview
 src-tauri/src/
   lib.rs                    every command
@@ -164,10 +168,16 @@ said. Until then they show under the conversation as live turns. A person's turn
 transcript never arrives stops holding later turns back after 15 seconds; ending voice
 moves everything said into the conversation.
 
-**Typing during voice.** The composer sends `conversation.item.create` (`input_text`) and
-`response.create`, cancelling a reply in progress first; the expert answers aloud. The
-text model isn't asked anything while voice is on, and the follow-up chips (text mode's)
-are hidden.
+**Typing during voice pauses it.** A question typed while a session is live ends the
+session first (`endVoice`, which moves everything said into the conversation), then goes
+to the text model, which answers in text. The two modes never answer the same turn. The
+Voice panel then reads "Resume voice conversation" (it does whenever the conversation has
+voice turns), and resuming starts a new session told the whole conversation. While voice
+is on, the follow-up chips (text mode's) are hidden.
+
+**Changing the voice.** OpenAI fixes a session's voice once it has produced audio
+(`cannot_update_voice`), so `changeVoice` saves the new voice and, if a session is live,
+ends it and starts another in the new voice, which carries on from the transcript.
 
 **Who's speaking** comes from `input_audio_buffer.speech_started` / `speech_stopped`,
 `response.created` / `response.done`, and `output_audio_buffer.started` / `stopped` (the
@@ -178,6 +188,39 @@ WebRTC playback events). Interrupting sends `response.cancel` and
 cached, and out), priced by `realtimeCost`; each transcription's `usage` by
 `transcribeCost`. Both are logged (Settings → Usage) and added to the conversation's
 `voiceUsd`.
+
+## Read aloud and voice samples
+
+`lib/voice/speak.ts`. OpenAI's text-to-speech models (`gpt-4o-mini-tts`, `tts-1`) shut
+down on 6 January 2027, and OpenAI points to the Realtime API, so a reading is a short
+Realtime session in the chosen model and voice: `connectRealtime(…, { microphone: false
+})` sends a silent track (from a `MediaStreamAudioDestinationNode`, so no permission is
+asked), turn detection is off, the instructions are to read the user's text word for word
+(`READER`, with `readingManner(role)`), and the text (Markdown stripped by `speakable`)
+goes in as one item followed by `response.create`. The session closes on
+`output_audio_buffer.stopped`. The incoming audio is recorded with `MediaRecorder` while
+it plays and kept in memory, keyed by model, voice and text, so a replay is free until
+the app closes. A reading's cost is logged as "read" and added to the conversation's
+`voiceUsd`. Read aloud is off while a voice conversation is live. Samples
+(Settings → Voice) are readings of `SAMPLE_TEXT` in each voice.
+
+## Send to notes, and Topics covered
+
+- **Send to notes** (`components/chat/SelectionAction.tsx`): on `selectionchange`, a
+  selection inside the conversation's messages (`[data-msg]`) gets a button fixed just
+  above it (below, when it reaches the top of the view), following it as the
+  conversation scrolls. The words are taken when the button is pressed (a tap can clear
+  the selection before the click), and go to the notes as a quotation with who said
+  them (`asNote`; no name when the selection spans messages).
+- **Topics covered** (`lib/ai/outline.ts`, `components/desk/TopicsCovered.tsx`): the text
+  model gets the conversation with each message numbered (each cut to 1,500 characters)
+  and is asked for a nested Markdown list of 2 to 10 topics, each line starting with
+  `[n]`, the message where it begins. `parseOutline` turns the lines into items linked to
+  message ids (lines it can't place are left out). The outline is kept on the
+  conversation (`outline`, with the message count it saw): made when the area is first
+  opened, remade while it is open once two more messages are in, or on Refresh. Pressing
+  an item sets `focusRequest`; the conversation scrolls the message into view and lights
+  it (`.flash`). Its cost is logged as "outline" and added to `costUsd`.
 
 **iOS specifics.**
 
@@ -207,7 +250,9 @@ conversations and settings, a scripted text expert that reads the role from the 
 prompt) and, for voice, `lib/voice/preview.ts`: a scripted Realtime service that plays the
 server's side of the events. It hears one scripted turn a few seconds after starting,
 reports that turn's transcript after the expert has begun answering (as the real service
-often does, which exercises the ordering), and answers whatever is typed into it. With
+often does, which exercises the ordering), and, for a reading, reads back the text it was
+given (silently). The scripted text expert also writes a scripted outline for Topics
+covered. With
 Chromium's fake media flags (`--use-fake-ui-for-media-stream
 --use-fake-device-for-media-stream`) the microphone and its level meter work too.
 
@@ -239,7 +284,14 @@ Chromium's fake media flags (`--use-fake-ui-for-media-stream
 - **Where iOS plays the expert's voice** during a call-style audio session (speaker or
   earpiece) needs checking on a device.
 - **When the person interrupts**, the expert's transcript can include words it hadn't
-  yet said.
+  yet said. Ending or reconnecting a session while the expert is mid-answer keeps the
+  words so far, but that response's cost isn't reported, so it isn't counted.
+- **Read aloud and samples over Realtime** rely on the model reading text verbatim when
+  told to; check on a device that it doesn't add or answer. Their recordings are kept in
+  memory only.
+- **Send to notes on iOS**: iOS shows its own edit menu (Copy, Look Up…) above a
+  selection too; if the two collide, the button can move below the selection
+  (`SelectionAction.tsx`, `below`).
 - **OpenAI's GPT-Live** (`gpt-live-1.1`, `POST /v1/live/sessions`) is a newer voice layer
   that holds the conversation full duplex and hands reasoning to a separate backend
   model: one OpenAI runs (`delegation.type: "responses"`), or one the app runs

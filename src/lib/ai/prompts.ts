@@ -62,6 +62,11 @@ This is a spoken conversation, in real time. Talk as you would across a table: p
 
 What they say reaches you through speech recognition: if a word seems misheard, especially a term of art, go by the sense.`;
 
+/** How a reply is read aloud (Read aloud, voice samples). */
+export function readingManner(role: string): string {
+  return `Read it as a seasoned ${role.toLowerCase()} would say it to a curious friend: unhurried, warm and precise, with natural pauses between ideas. Say numbers, units and abbreviations as they would be said aloud.`;
+}
+
 /** The follow-ups offered under the expert's latest reply: the moves a
  *  newcomer most often needs to keep up with an expert. */
 export const FOLLOW_UPS: { label: string; text: string }[] = [

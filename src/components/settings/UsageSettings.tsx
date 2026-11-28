@@ -7,7 +7,7 @@ import { formatUsd, modelLabel, realtimeLabel } from "../../lib/ai/models";
 import { amountOf, loadUsage, resetUsage, usageByDay, usageByModel, type UsageEvent } from "../../lib/ai/usage";
 import { providerLabel } from "../../lib/settings";
 
-const USE_LABEL = { chat: "Text", voice: "Voice", transcribe: "Voice transcript" } as const;
+const USE_LABEL = { chat: "Text", voice: "Voice", transcribe: "Voice transcript", read: "Read aloud", outline: "Topics covered" } as const;
 
 export function UsageSettings() {
   const [events, setEvents] = useState<UsageEvent[] | null>(null);
@@ -23,7 +23,8 @@ export function UsageSettings() {
     <>
       <p className="hint">
         Estimated from published prices, by tokens: the expert in text, the expert in voice (OpenAI Realtime, audio and
-        text), and the transcription of what you say in voice. Your provider's billing page is authoritative.
+        text), the transcription of what you say in voice, replies read aloud and voice samples (Realtime), and the outline
+        of topics covered. Your provider's billing page is authoritative.
       </p>
       <div className="usage-total">
         <span>All time</span>
@@ -35,7 +36,7 @@ export function UsageSettings() {
         {rows.map((r) => (
           <li key={r.key}>
             <div>
-              <div className="usage-name">{r.use === "chat" ? modelLabel(r.model) : r.use === "voice" ? realtimeLabel(r.model) : r.model}</div>
+              <div className="usage-name">{r.use === "chat" || r.use === "outline" ? modelLabel(r.model) : r.use === "transcribe" ? r.model : realtimeLabel(r.model)}</div>
               <div className="usage-sub">
                 {USE_LABEL[r.use]} · {providerLabel(r.provider)} · {r.requests} request{r.requests === 1 ? "" : "s"} · {amountOf(r)}
               </div>

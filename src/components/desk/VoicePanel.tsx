@@ -1,11 +1,13 @@
-// Voice mode's controls. Off: what it is and a button to start it (or what
-// it needs). Live: who is speaking, the microphone's level, mute, stop the
-// expert mid-answer, end. The transcript itself is the conversation, where
-// the live turns show as they're said; the composer types into the session.
-import { realtimeLabel } from "../../lib/ai/models";
+// Voice mode's controls. Off: a button to start it, or to resume it once
+// the conversation has had voice in it (a typed question pauses voice), or
+// what it needs. Live: who is speaking, the microphone's level, mute, stop
+// the expert mid-answer, end. Either way, the voice can be changed: live, the
+// session starts again in the new voice and carries on. The transcript
+// itself is the conversation, where the live turns show as they're said.
+import { REALTIME_VOICES, realtimeLabel } from "../../lib/ai/models";
 import { voicePrefs, voiceReady } from "../../lib/settings";
 import { useApp } from "../../lib/store";
-import { endVoice, interrupt, startVoice, toggleMute } from "../../lib/voice/session";
+import { changeVoice, endVoice, interrupt, startVoice, toggleMute } from "../../lib/voice/session";
 import { MicIcon, Spinner, StopIcon, WaveIcon } from "../Icons";
 
 const TURN_LABEL = {
@@ -15,6 +17,25 @@ const TURN_LABEL = {
   expert: "The expert is speaking",
 } as const;
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function VoicePicker({ disabled }: { disabled?: boolean }) {
+  const settings = useApp((s) => s.settings);
+  const voice = voicePrefs(settings).voice;
+  return (
+    <label className="voice-picker">
+      <span>Voice</span>
+      <select value={voice} disabled={disabled} onChange={(e) => void changeVoice(e.target.value)} aria-label="Voice">
+        {REALTIME_VOICES.map((x) => (
+          <option key={x} value={x}>
+            {cap(x)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function VoicePanel() {
   const voice = useApp((s) => s.voice);
   const keys = useApp((s) => s.keys);
@@ -22,19 +43,22 @@ export function VoicePanel() {
   const openSettings = useApp((s) => s.openSettings);
   const ready = voiceReady(keys);
   const v = voicePrefs(settings);
-  const what = `OpenAI Realtime · ${realtimeLabel(v.model)} · voice “${v.voice.charAt(0).toUpperCase() + v.voice.slice(1)}”`;
+  const what = `OpenAI Realtime · ${realtimeLabel(v.model)}`;
+  const hadVoice = useApp((s) => Boolean(s.current?.messages.some((m) => m.via === "voice")));
 
   if (voice.phase === "off") {
     return (
       <div className="voice off">
-        <button className="voice-orb" disabled={!ready.ok} aria-label="Start a voice conversation" onClick={() => void startVoice()}>
+        <button className="voice-orb" disabled={!ready.ok} aria-label={hadVoice ? "Resume voice conversation" : "Start a voice conversation"} onClick={() => void startVoice()}>
           <MicIcon size={28} />
         </button>
         <div className="voice-body">
           {ready.ok ? (
             <>
-              <div className="voice-label">Start a voice conversation</div>
-              <div className="voice-note">Speak with the expert; the conversation is written down here as you go. You can type into it too.</div>
+              <div className="voice-label">{hadVoice ? "Resume voice conversation" : "Start a voice conversation"}</div>
+              <div className="voice-note">
+                {hadVoice ? "Picks up where the conversation is now." : "Speak with the expert; it's written down here as you go. Typing a question pauses voice."}
+              </div>
             </>
           ) : (
             <div className="voice-note">
@@ -45,9 +69,12 @@ export function VoicePanel() {
             </div>
           )}
           {voice.error && <div className="voice-error">{voice.error}</div>}
-          <button className="voice-what" onClick={() => openSettings("voice")} title="Voice settings">
-            {what}
-          </button>
+          <div className="voice-row">
+            {ready.ok && <VoicePicker />}
+            <button className="voice-what" onClick={() => openSettings("voice")} title="Voice settings">
+              {what}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -72,6 +99,7 @@ export function VoicePanel() {
         </div>
         <div className="voice-note">{connecting ? what : expert ? "Speak, or tap, to interrupt." : voice.muted ? "Tap to unmute." : "Tap to mute."}</div>
         <div className="voice-actions">
+          <VoicePicker disabled={connecting} />
           {!connecting && (
             <button className="btn small" onClick={toggleMute}>
               {voice.muted ? "Unmute" : "Mute"}

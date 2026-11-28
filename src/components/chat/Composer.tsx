@@ -1,11 +1,12 @@
-// Typing to the expert (Nudge's composer). In text mode it asks the text
-// model (Settings → AI). While a voice conversation is live, it types into
-// that instead, and the expert answers aloud: the two modes never answer
-// the same turn.
+// Typing to the expert (Nudge's composer): always to the text model
+// (Settings → AI), which answers in text. A question typed during a voice
+// conversation ends the voice session first (everything said is kept), so
+// the two modes never answer the same turn; the Voice panel then offers to
+// resume.
 import { useLayoutEffect, useRef, useState } from "react";
 import { sendMessage, stopReply } from "../../lib/ai/chat";
 import { useApp } from "../../lib/store";
-import { sendVoiceText } from "../../lib/voice/session";
+import { endVoice } from "../../lib/voice/session";
 import { SendIcon, StopIcon } from "../Icons";
 
 export function Composer({ busy }: { busy: boolean }) {
@@ -24,13 +25,8 @@ export function Composer({ busy }: { busy: boolean }) {
   const send = () => {
     const t = draft.trim();
     if (!t) return;
-    if (voice) {
-      if (phase !== "live") return;
-      setDraft("");
-      sendVoiceText(t);
-      return;
-    }
     if (busy) return;
+    if (voice) endVoice();
     setDraft("");
     void sendMessage(t);
   };
@@ -41,7 +37,7 @@ export function Composer({ busy }: { busy: boolean }) {
         ref={ref}
         rows={1}
         value={draft}
-        placeholder={voice ? "Type into the voice conversation…" : "Ask the expert…"}
+        placeholder={voice ? "Type a question (pauses voice)…" : "Ask the expert…"}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
@@ -50,12 +46,12 @@ export function Composer({ busy }: { busy: boolean }) {
           }
         }}
       />
-      {busy && !voice ? (
+      {busy ? (
         <button className="send-btn stop" title="Stop the reply" aria-label="Stop the reply" onClick={stopReply}>
           <StopIcon />
         </button>
       ) : (
-        <button className="send-btn" title="Send" aria-label="Send" disabled={!draft.trim() || phase === "connecting"} onClick={send}>
+        <button className="send-btn" title="Send" aria-label="Send" disabled={!draft.trim()} onClick={send}>
           <SendIcon />
         </button>
       )}

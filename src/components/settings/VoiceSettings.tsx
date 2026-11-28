@@ -1,12 +1,17 @@
 // Settings → Voice: voice conversations run on OpenAI's Realtime API
-// (speech to speech); this chooses its model, its voice, the model that
-// writes down what the person says, how soon the expert takes its turn, and
-// the microphone's noise reduction. Changes apply to the next voice
-// conversation.
+// (speech to speech); this chooses its model, its voice (each with a sample,
+// spoken by that model in that voice), the model that writes down what the
+// person says, how soon the expert takes its turn, and the microphone's
+// noise reduction. A new voice applies at once to a live conversation
+// (which reconnects); the rest apply to the next one.
 import { REALTIME_MODELS, REALTIME_VOICES, TRANSCRIBE_MODELS } from "../../lib/ai/models";
+import { readingManner } from "../../lib/ai/prompts";
 import { patchVoice, voicePrefs } from "../../lib/settings";
 import { useApp } from "../../lib/store";
 import type { VoicePrefs } from "../../lib/types";
+import { changeVoice } from "../../lib/voice/session";
+import { SAMPLE_TEXT, toggleRead } from "../../lib/voice/speak";
+import { CheckIcon, SpeakerIcon, Spinner, StopIcon } from "../Icons";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -21,6 +26,40 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The voices, each with its sample; choosing one changes the voice. */
+function VoiceList({ v, canPlay }: { v: VoicePrefs; canPlay: boolean }) {
+  const reading = useApp((s) => s.reading);
+  const live = useApp((s) => s.voice.phase !== "off");
+  return (
+    <ul className="voice-list" role="radiogroup" aria-label="Voice">
+      {REALTIME_VOICES.map((x) => {
+        const id = `sample:${x}`;
+        const state = reading?.id === id ? reading.state : null;
+        const chosen = v.voice === x;
+        return (
+          <li key={x} className={chosen ? "chosen" : ""}>
+            <button className="voice-choice" role="radio" aria-checked={chosen} onClick={() => void changeVoice(x)}>
+              <span className="voice-check">{chosen && <CheckIcon size={15} />}</span>
+              {cap(x)}
+              {(x === "marin" || x === "cedar") && <span className="voice-tag">OpenAI's pick</span>}
+            </button>
+            <button
+              className="btn small sample-btn"
+              disabled={!canPlay || live}
+              title={live ? "End the voice conversation to hear samples" : undefined}
+              aria-label={state ? `Stop the ${cap(x)} sample` : `Play a sample of ${cap(x)}`}
+              onClick={() => void toggleRead({ id, text: SAMPLE_TEXT, voice: x, model: v.model, manner: readingManner("expert") })}
+            >
+              {state === "connecting" ? <Spinner size={12} /> : state === "playing" ? <StopIcon size={12} /> : <SpeakerIcon size={14} />}
+              {state === "playing" ? "Stop" : "Sample"}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function VoiceSettings() {
   const settings = useApp((s) => s.settings);
@@ -46,15 +85,8 @@ export function VoiceSettings() {
             ))}
           </select>
         </Row>
-        <Row title="Voice">
-          <select value={v.voice} onChange={(e) => void patchVoice({ voice: e.target.value })} aria-label="Voice">
-            {REALTIME_VOICES.map((x) => (
-              <option key={x} value={x}>
-                {cap(x)}
-                {x === "marin" || x === "cedar" ? " (recommended by OpenAI)" : ""}
-              </option>
-            ))}
-          </select>
+        <Row title="Voice" hint="Each sample is spoken live by the model above (a fraction of a cent), then kept for replays while the app is open. Also used for Read aloud.">
+          <VoiceList v={v} canPlay={keys.openai} />
         </Row>
       </div>
       <h3>Listening</h3>
