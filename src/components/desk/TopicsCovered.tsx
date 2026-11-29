@@ -1,4 +1,4 @@
-// Topics covered, at the foot of the notes: folded away by default; opened,
+// Topics covered, at the foot of the lexicon: folded away by default; opened,
 // an outline of the conversation so far (lib/ai/outline.ts), each topic and
 // point a link that scrolls the conversation to where it came up. It is
 // made when first opened, and remade while open once the conversation has

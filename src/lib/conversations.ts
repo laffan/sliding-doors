@@ -34,7 +34,6 @@ function blank(): Conversation {
     topic: "",
     question: "",
     messages: [],
-    notes: "",
     costUsd: 0,
     voiceUsd: 0,
   };
@@ -171,15 +170,6 @@ export function lastConversationId(): string | null {
   }
 }
 
-/** Add a passage to the open conversation's notes, as a paragraph of its
- *  own at the end (the notes editor follows the change). */
-export function appendToNotes(text: string): void {
-  updateCurrent((c) => {
-    const notes = c.notes.replace(/\s+$/, "");
-    return { ...c, notes: `${notes ? `${notes}\n\n` : ""}${text.trim()}\n` };
-  });
-}
-
 /** The conversation as Markdown, for copying out. */
 export function transcript(c: Conversation): string {
   const lines = [`# ${c.title || c.role}`, "", `*${c.role} · ${c.field}* — opened on ${c.topic}`, ""];
@@ -191,7 +181,6 @@ export function transcript(c: Conversation): string {
     }
     lines.push(m.role === "user" ? `**You:** ${m.content}` : `**${c.role}:** ${m.content}`, "");
   }
-  if (c.notes.trim()) lines.push("---", "", "## Notes", "", c.notes.trim(), "");
   return lines.join("\n");
 }
 

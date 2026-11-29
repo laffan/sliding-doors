@@ -36,7 +36,6 @@ function summary(c: Record<string, unknown>): ConversationSummary {
     createdMs: Number(c.createdMs ?? 0),
     updatedMs: Number(c.updatedMs ?? 0),
     turns: Array.isArray(c.messages) ? c.messages.length : 0,
-    hasNotes: Boolean(String(c.notes ?? "").trim()),
   };
 }
 

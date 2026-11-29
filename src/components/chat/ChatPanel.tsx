@@ -1,12 +1,14 @@
 // The open conversation. At its head, the expert (role and field) and a
-// menu; then the opening question as a card, the conversation, and under
-// the expert's latest reply a row of follow-ups: the moves a newcomer most
-// needs to keep up with an expert, and the role's next topic.
+// menu; then the opening question as a card with the two starters under it
+// (Tell me about your work, Tell me a story from your work; each until it
+// has been told), the conversation, and under the expert's latest reply a
+// row of follow-ups: the moves a newcomer most needs to keep up with an
+// expert, the role's next topic, and any starter not yet used.
 //
 // On a wide screen the composer sits under the conversation and the desk
-// (Voice above Notes) has the column to the right, where Nudge kept its
-// document. On the iPhone the desk is the dock at the foot of the screen,
-// with Type, Voice and Notes as its tabs. While a voice conversation is
+// (Voice above the Lexicon) has the column to the right, where Nudge kept
+// its document. On the iPhone the desk is the dock at the foot of the
+// screen, with Type, Voice and Lexicon as its tabs. While a voice conversation is
 // live its turns appear here as they're said, and the text follow-ups step
 // aside.
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +25,7 @@ import { Resizer } from "../Resizer";
 import { Desk, Dock } from "../desk/Desk";
 import { Composer } from "./Composer";
 import { LiveBubble, MessageBubble, OpenerCard, StreamingBubble, copyText } from "./MessageBubble";
-import { SelectionAction } from "./SelectionAction";
+import { STARTERS, starterUsed, tellStarter } from "../../lib/starters";
 
 function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
   const [menu, setMenu] = useState(false);
@@ -58,7 +60,7 @@ function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
             <button
               onClick={() => {
                 copyText(transcript(conv));
-                toast("Conversation and notes copied as Markdown");
+                toast("Conversation copied as Markdown");
                 close();
               }}
             >
@@ -93,10 +95,26 @@ function ChatHead({ conv, wide }: { conv: Conversation; wide: boolean }) {
   );
 }
 
+/** Tell me about your work / a story from your work: their answers come
+ *  from the companion files, at once (lib/starters.ts). */
+function Starters({ conv, chips }: { conv: Conversation; chips?: boolean }) {
+  const busy = useApp((s) => Boolean(s.streaming));
+  const left = STARTERS.filter((s) => !starterUsed(conv, s.kind));
+  if (!left.length) return null;
+  const buttons = left.map((s) => (
+    <button key={s.kind} className={chips ? "chip starter-chip" : "btn starter-btn"} disabled={busy} onClick={() => void tellStarter(s.kind)}>
+      {s.label}
+    </button>
+  ));
+  return chips ? <>{buttons}</> : <div className="starters">{buttons}</div>;
+}
+
 function FollowUps({ conv }: { conv: Conversation }) {
   const next = nextTopic(conv);
   return (
     <div className="follow-ups" aria-label="Suggested follow-ups">
+      {/* By now the buttons under the opening card may have scrolled away. */}
+      {conv.messages.length > 3 && <Starters conv={conv} chips />}
       {FOLLOW_UPS.map((f) => (
         <button key={f.label} className="chip" onClick={() => void sendMessage(f.text)}>
           {f.label}
@@ -164,6 +182,7 @@ function Messages({ conv }: { conv: Conversation }) {
         }}
       >
         <OpenerCard topic={conv.topic} question={conv.question} id={messages.find((m) => m.kind === "opener")?.id} />
+        <Starters conv={conv} />
         {messages.map((m) =>
           m.kind === "opener" ? null : <MessageBubble key={m.id} message={m} who={who} />,
         )}
@@ -181,7 +200,6 @@ function Messages({ conv }: { conv: Conversation }) {
         )}
         {showPrompts && last?.role === "assistant" && !anyStreaming && !voiceOn && <FollowUps conv={conv} />}
       </div>
-      <SelectionAction scroller={scroller} role={who} />
     </>
   );
 }

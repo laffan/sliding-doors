@@ -1,5 +1,5 @@
 // Line icons, drawn at the text's weight (Nudge's, with the voice and
-// notes glyphs added). One component per glyph keeps the call sites
+// lexicon glyphs added). One component per glyph keeps the call sites
 // readable (<MicIcon />) without an icon library.
 import type { ReactNode } from "react";
 
@@ -132,10 +132,10 @@ export const KeyboardIcon = ({ size }: P) => (
   </Svg>
 );
 
-export const NotesIcon = ({ size }: P) => (
+export const BookIcon = ({ size }: P) => (
   <Svg size={size}>
-    <path d="M6 3h9l4 4v14H6z" />
-    <path d="M14 3v5h5M9 12h7M9 16h5" />
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 11h6" />
   </Svg>
 );
 
@@ -143,12 +143,6 @@ export const SpeakerIcon = ({ size }: P) => (
   <Svg size={size}>
     <path d="M4 9v6h4l5 4V5L8 9z" />
     <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-  </Svg>
-);
-
-export const SaveNoteIcon = ({ size }: P) => (
-  <Svg size={size}>
-    <path d="M6 3h12v18l-6-4-6 4z" />
   </Svg>
 );
 

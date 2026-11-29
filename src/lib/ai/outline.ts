@@ -1,5 +1,5 @@
 // Topics covered: an outline of the conversation so far, at the foot of the
-// notes. The text model (Settings → AI) reads the conversation, each
+// lexicon. The text model (Settings → AI) reads the conversation, each
 // message numbered, and writes a short nested list of the topics in the
 // order they came up, each line starting with the number of the message
 // where it begins; that number becomes a link that scrolls the

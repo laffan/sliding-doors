@@ -42,15 +42,6 @@ function AppearanceSettings() {
       </div>
       <div className="ai-use">
         <div className="ai-use-label">
-          <div className="ai-title">Notes text</div>
-          <div className="hint">{p.notesFontSize}px</div>
-        </div>
-        <div className="ai-use-pickers">
-          <input type="range" min={13} max={22} value={p.notesFontSize} onChange={(e) => p.set("notesFontSize", Number(e.target.value))} aria-label="Notes text size" />
-        </div>
-      </div>
-      <div className="ai-use">
-        <div className="ai-use-label">
           <div className="ai-title">Suggested follow-ups</div>
           <div className="hint">“Simpler, please”, “An example”, the next topic, under the expert's latest reply.</div>
         </div>

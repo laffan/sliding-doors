@@ -88,3 +88,37 @@ export function randomTopic(role: Role, exclude: string[] = []): Topic {
 export function topicsLeft(role: Role, asked: string[]): Topic[] {
   return role.topics.filter((t) => !asked.includes(t.id));
 }
+
+/** A role's companion material (data/, split per role by
+ *  scripts/build-atlas.mjs): a profile of the profession, an invented
+ *  story from its work, and its lexicon. Loaded when a conversation needs
+ *  it, so the app doesn't carry all 150 at start. */
+export interface LexiconTerm {
+  term: string;
+  definition: string;
+  /** "field": common to the five roles of its field; "specialist": this
+   *  role's own. */
+  kind: "field" | "specialist";
+}
+
+export interface RoleDetail {
+  /** Markdown, ### sections: what the profession is, the working day,
+   *  how expertise is acquired, examples, areas of judgment… */
+  profile: string;
+  /** First person, invented ("I remember a time…"). */
+  story: { title: string; text: string };
+  lexicon: LexiconTerm[];
+}
+
+const DETAILS = import.meta.glob<RoleDetail>("../data/roles/*.json", { import: "default" });
+const loaded = new Map<string, RoleDetail>();
+
+export async function roleDetail(roleId: string): Promise<RoleDetail | null> {
+  const hit = loaded.get(roleId);
+  if (hit) return hit;
+  const load = DETAILS[`../data/roles/${roleId}.json`];
+  if (!load) return null;
+  const d = await load();
+  loaded.set(roleId, d);
+  return d;
+}

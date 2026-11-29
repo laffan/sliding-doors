@@ -1,6 +1,6 @@
 // The shapes everything shares. A conversation is the unit of work: who
 // it is with (a role from the atlas, src/lib/atlas.ts), the question it
-// opened on, the messages, and the notes taken along the way. It is
+// opened on, and the messages. It is
 // stored whole as JSON by the Rust core (src-tauri/src/storage.rs), which
 // reads only the fields its list needs.
 
@@ -62,8 +62,10 @@ export interface ChatMessage {
   content: string;
   ts: number;
   /** "opener": the question the conversation began with, shown as the
-   *  opening card rather than as a bubble. */
-  kind?: "opener";
+   *  opening card rather than as a bubble. "profile" and "story": the
+   *  answers to the two starters, from the companion files rather than a
+   *  model (lib/starters.ts). */
+  kind?: "opener" | "profile" | "story";
   /** Part of a voice conversation: said aloud, or typed into it (the
    *  transcript of the Realtime session). */
   via?: "voice";
@@ -92,8 +94,6 @@ export interface Conversation {
   topic: string;
   question: string;
   messages: ChatMessage[];
-  /** The notes taken alongside, as Markdown. */
-  notes: string;
   /** What the conversation has cost: in text mode, and in voice mode
    *  (conversation, readings aloud). */
   costUsd: number;
@@ -126,7 +126,6 @@ export interface ConversationSummary {
   createdMs: number;
   updatedMs: number;
   turns: number;
-  hasNotes: boolean;
 }
 
 export type StreamEvent =

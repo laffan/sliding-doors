@@ -17,7 +17,7 @@ question per topic.
 
 It is built on [Nudge](https://github.com/laffan/nudge): the same stack (Tauri 2,
 React, a Rust core), the same AI settings and usage log, Nudge's chat column, and the
-editor column turned into the **desk**, for voice and notes. Text and voice are two
+editor column turned into the **desk**, for voice and the profession's lexicon. Text and voice are two
 separate modes, each on its provider's own API ([below](#text-mode-and-voice-mode)).
 
 ## The screens
@@ -30,20 +30,26 @@ separate modes, each on its provider's own API ([below](#text-mode-and-voice-mod
   random. **Another question** draws a different one, the five topics are listed
   underneath to pick from, and **Reword** lets you ask it your own way. **Begin**
   asks it.
-- **The conversation.** The opening question as a card at the head, then the
-  conversation: one transcript for everything said, typed or spoken. Under each of the
-  expert's replies: **Save to notes**, **Copy**, and **Read aloud** (in the chosen
-  voice). Select any words in the conversation and a **Send to notes** button appears
-  just above them. Under the latest text reply, follow-ups for keeping up with an
+- **The conversation.** The opening question as a card at the head, with two buttons
+  under it: **Tell me about your work** and **Tell me a story from your work**. Their
+  answers come from the companion files in [data/](data/), straight away and at no
+  cost: the profession's profile (what it is, the working day, how expertise is
+  acquired, examples, its areas of judgment), and a first-person story from its work.
+  The story is invented, and says so; the profile is labelled as written for the app.
+  Each button goes once it has been used; a starter not yet used is also offered among
+  the follow-ups later on. Then the conversation: one transcript for everything said,
+  typed or spoken. Under each of the expert's replies: **Copy** and **Read aloud** (in
+  the chosen voice). Under the latest text reply, follow-ups for keeping up with an
   expert (*Simpler, please*, *An example*, *Go deeper*, *Where do experts disagree?*,
   *What do outsiders get wrong?*) and the role's **next topic**. The **⋯** menu copies
-  the conversation and notes as Markdown, and shows what the conversation has cost.
+  the conversation as Markdown, and shows what it has cost.
 - **The desk.** On the iPhone, the dock at the foot of the conversation, with three
-  tabs: **Type**, **Voice**, and **Notes**. On the iPad, a column to the right of the
-  conversation with Voice above Notes, so you can talk and write at once.
-  - **Notes** are kept with each conversation, as Markdown. Passages saved from the
-    conversation arrive as quotations, with who said them.
-  - **Topics covered**, folded at the foot of the notes: open it for an outline of the
+  tabs: **Type**, **Voice**, and **Lexicon**. On the iPad, a column to the right of the
+  conversation with Voice above the Lexicon.
+  - **Lexicon**: the profession's thirteen terms with plain definitions, its own five
+    first, then the eight its field shares. Terms that have come up in the conversation
+    are marked; **came up** scrolls the conversation to the first mention.
+  - **Topics covered**, folded at the foot of the lexicon: open it for an outline of the
     conversation so far, made by the text model. Each topic and point is a link that
     scrolls the conversation to where it came up. It is made when first opened and
     kept up to date while open; **Refresh** remakes it.
@@ -138,8 +144,12 @@ Plist changes need a rebuild and reinstall, not a hot reload.
 In the browser preview (`npm run dev`), voice mode runs against a scripted stand-in
 of the Realtime service, so the transcript and controls can be tried without a key.
 
-`npm run atlas` rebuilds `src/data/atlas.json` from
-`data/technical_conversation_atlas_750_questions.md` after the questions are edited.
+`npm run atlas` rebuilds the app's data after any file in `data/` is edited:
+`src/data/atlas.json` (fields, roles, questions, from
+`technical_conversation_atlas_750_questions.md`) and `src/data/roles/<role id>.json`
+(each role's profile, story and lexicon, from `technical_professions_150_profiles.md`,
+`invented_professional_anecdotes_150.md` and `professional_lexicon_150.json`). The app
+loads a role's file only when a conversation with that role needs it.
 
 ## More
 

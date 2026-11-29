@@ -82,9 +82,11 @@
 .flash { animation: flash 1.8s ease-out; border-radius: 8px; }
 @keyframes flash { 0%, 30% { background: var(--doc-highlight); } 100% { background: transparent; } }
 
-/* Send to notes, above words selected in the conversation. */
-.selection-action { position: fixed; z-index: 150; transform: translate(-50%, -100%); display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; border: none; background: var(--fg); color: var(--bg); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow); cursor: pointer; white-space: nowrap; animation: tip-in 0.12s ease-out; }
-.selection-action::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--fg); }
-.selection-action.below { transform: translate(-50%, 0); }
-.selection-action.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--fg); }
-@keyframes tip-in { from { opacity: 0; } }
+
+/* The two starters, under the opening card, and their answers. */
+.starters { display: flex; gap: 8px; flex-wrap: wrap; }
+.starter-btn { flex: 1 1 200px; min-height: 42px; font-size: 14.5px; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.starter-chip { border-color: var(--accent); color: var(--accent); }
+.starter-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+.msg-expert.starter { border-left: 2px solid var(--border-strong); padding-left: 12px; }
+.msg-expert.starter .msg-md h3 { font-size: 0.95em; text-transform: none; margin: 1.1em 0 0.35em; color: var(--fg); }

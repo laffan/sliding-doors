@@ -1,7 +1,7 @@
 //! Conversations on disk.
 //!
 //!   conversations/<id>.json   one conversation: who it is with, the topic
-//!                             it opened on, the messages, the notes
+//!                             it opened on, the messages
 //!   conversations/index.json  the list's rows, so opening the app doesn't
 //!                             parse every conversation
 //!
@@ -25,7 +25,6 @@ pub struct Summary {
     pub updated_ms: u64,
     /// Messages exchanged, the opening question included.
     pub turns: u64,
-    pub has_notes: bool,
 }
 
 /// Ids come from the frontend and become file names: letters, digits,
@@ -57,7 +56,6 @@ fn summary_of(c: &Value) -> Summary {
         created_ms: n("createdMs"),
         updated_ms: n("updatedMs"),
         turns: c["messages"].as_array().map(|m| m.len() as u64).unwrap_or(0),
-        has_notes: !c["notes"].as_str().unwrap_or("").trim().is_empty(),
     }
 }
 

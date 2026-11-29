@@ -46,8 +46,8 @@ export interface VoiceState {
 }
 
 /** The space beside the conversation (a column on the iPad, the dock on
- *  the iPhone): typing (iPhone only), voice, or notes. */
-export type DeskTab = "type" | "voice" | "notes";
+ *  the iPhone): typing (iPhone only), voice, or the lexicon. */
+export type DeskTab = "type" | "voice" | "lexicon";
 
 export type SettingsTab = "ai" | "voice" | "usage" | "appearance";
 
@@ -127,8 +127,6 @@ export interface Prefs {
   theme: Theme;
   /** Text size of the conversation, in px. */
   chatFontSize: number;
-  /** Text size of the notes, in px. */
-  notesFontSize: number;
   /** iPad: the conversation list beside the conversation. */
   sidebarOpen: boolean;
   /** iPad: the desk column's width, in px. */
@@ -143,7 +141,6 @@ export const usePrefs = create<Prefs>()(
     (set) => ({
       theme: "system",
       chatFontSize: 16,
-      notesFontSize: 16,
       sidebarOpen: true,
       deskWidth: 380,
       showPrompts: true,

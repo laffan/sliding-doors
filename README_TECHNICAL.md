@@ -19,7 +19,7 @@ Nudge's rules (and Hush's and Zotero Helper's before it):
 ## Stack
 
 - Tauri 2, targeting iOS (iPhone first, iPad), with macOS for development.
-- Frontend: React 18, TypeScript, Vite, zustand. Notes: CodeMirror 6.
+- Frontend: React 18, TypeScript, Vite, zustand.
 - Rust core: reqwest (rustls with webpki roots, as Nudge uses, because iOS has no
   enumerable trust store), with `multipart` for starting voice sessions.
 - Voice: OpenAI's Realtime API over WebRTC, from the web view (`RTCPeerConnection`).
@@ -35,8 +35,8 @@ Nudge's rules (and Hush's and Zotero Helper's before it):
 | `storage.rs` (documents) | conversations, with the list's index |
 | `lib/documents.ts` (coalesced saves) | `lib/conversations.ts` |
 | `lib/ai/chat.ts`, `models.ts`, `usage.ts` | the same flow (text mode); usage also logs voice |
-| `components/chat/ChatPanel`, `MessageBubble`, the composer | the conversation, with follow-ups, save to notes, and voice turns |
-| `DocumentPane` (the editor column) | the desk: Voice and Notes |
+| `components/chat/ChatPanel`, `MessageBubble`, the composer | the conversation, with starters, follow-ups and voice turns |
+| `DocumentPane` (the editor column) | the desk: Voice and the Lexicon |
 | Settings → AI (Authentication, Uses, Usage) | Settings → AI, Voice, Usage, Appearance |
 | `tokens.css`, the iA Writer Quattro face, `Resizer`, icons | the same |
 
@@ -48,11 +48,12 @@ hardware-keyboard hand-off; this app keeps the status bar, as an iPhone app shou
 
 ```
 data/                       the question atlas: the Markdown and the workbook it came from
-scripts/build-atlas.mjs     data/*.md → src/data/atlas.json (npm run atlas)
+scripts/build-atlas.mjs     data/ → src/data/atlas.json and src/data/roles/ (npm run atlas)
 src/
   App.tsx                   narrow (one screen at a time) or wide (list | conversation | desk)
   main.tsx                  bootstrap; iOS class; the visual-viewport tracking
   data/atlas.json           30 fields → 150 roles → 5 topics (id, title, question)
+  data/roles/<id>.json      each role's profile, story and lexicon (loaded on demand)
   components/
     ConversationList.tsx    the home screen / sidebar; Surprise me
     Picker.tsx              new conversation: who (search, browse by field, random), then
@@ -61,22 +62,21 @@ src/
                             session's turns), follow-ups; the wide and narrow arrangements
     chat/MessageBubble.tsx  a message; the expert's tools (save, copy); live voice turns
     chat/Composer.tsx       typing, always to the text model (pauses a live voice session)
-    chat/SelectionAction.tsx  Send to notes, above words selected in the conversation
     desk/Desk.tsx           the desk column (wide) and the dock with its tabs (narrow)
     desk/VoicePanel.tsx     voice mode's controls: start, who's speaking, mute, stop the
                             expert, end
-    desk/NotesPane.tsx      the notes editor
-    desk/TopicsCovered.tsx  the outline at the foot of the notes; its links
+    desk/LexiconPane.tsx    the role's lexicon; which terms came up, and where
+    desk/TopicsCovered.tsx  the outline at the foot of the lexicon; its links
     settings/               SettingsDialog (+ Appearance), AiSettings, VoiceSettings,
                             UsageSettings
-  editor/notes.ts           CodeMirror for the notes; syncing saved passages in
   lib/
     types.ts                a conversation: role, opening topic and question, messages,
-                            notes, cost (text and voice); VoicePrefs
+                            cost (text and voice), outline; VoicePrefs
     atlas.ts                the atlas; role search; random role and topic
     store.ts                useApp (what's open and happening, the voice session's
                             state and live turns), usePrefs
-    conversations.ts        start / open / save (coalesced) / delete; append to notes;
+    starters.ts             Tell me about your work / a story: answers from data/
+    conversations.ts        start / open / save (coalesced) / delete;
                             the transcript for copying
     settings.ts             settings and keys; the text model; voicePrefs; voiceReady
     tauri.ts                invoke / invokeStreaming: Tauri, or browserBackend.ts
@@ -204,14 +204,20 @@ the app closes. A reading's cost is logged as "read" and added to the conversati
 `voiceUsd`. Read aloud is off while a voice conversation is live. Samples
 (Settings → Voice) are readings of `SAMPLE_TEXT` in each voice.
 
-## Send to notes, and Topics covered
+## Starters, the Lexicon, and Topics covered
 
-- **Send to notes** (`components/chat/SelectionAction.tsx`): on `selectionchange`, a
-  selection inside the conversation's messages (`[data-msg]`) gets a button fixed just
-  above it (below, when it reaches the top of the view), following it as the
-  conversation scrolls. The words are taken when the button is pressed (a tap can clear
-  the selection before the click), and go to the notes as a quotation with who said
-  them (`asNote`; no name when the selection spans messages).
+- **Starters** (`lib/starters.ts`): "Tell me about your work" and "Tell me a story from
+  your work" add the person's question and the answer from the role's file
+  (`roleDetail` in `lib/atlas.ts`, a lazily imported `src/data/roles/<id>.json`), with
+  `kind: "profile"` or `"story"`, so they are labelled (the story as invented) and each
+  is offered until used. No model is asked. Pressed during voice, they pause it, as a
+  typed question does. From then on they are part of the conversation: the text model
+  reads them as the expert's earlier turns, and a voice session's transcript includes
+  them.
+- **Lexicon** (`components/desk/LexiconPane.tsx`): the role's 13 terms, specialist
+  first. A term "came up" when a message contains it (or, for "Term (ABC)", either
+  form) at a word start; the mark scrolls the conversation to that message
+  (`focusMessage`, as Topics covered does).
 - **Topics covered** (`lib/ai/outline.ts`, `components/desk/TopicsCovered.tsx`): the text
   model gets the conversation with each message numbered (each cut to 1,500 characters)
   and is asked for a nested Markdown list of 2 to 10 topics, each line starting with
@@ -274,7 +280,7 @@ Chromium's fake media flags (`--use-fake-ui-for-media-stream
 - **Not yet run on a device, and not yet run against OpenAI.** It was built and checked
   as above, and the browser preview was driven through the whole flow (new conversation,
   text turns, a voice conversation begun by voice and one begun from text, typing into
-  voice, ending it and returning to text, notes) at iPhone and iPad sizes. The Realtime
+  voice, ending it and returning to text, starters, lexicon) at iPhone and iPad sizes. The Realtime
   connection (`voice_connect`, WebRTC inside Tauri's WKWebView, the event names above)
   is written from OpenAI's documentation and is the first thing to try with a key on an
   iPhone.
@@ -289,9 +295,9 @@ Chromium's fake media flags (`--use-fake-ui-for-media-stream
 - **Read aloud and samples over Realtime** rely on the model reading text verbatim when
   told to; check on a device that it doesn't add or answer. Their recordings are kept in
   memory only.
-- **Send to notes on iOS**: iOS shows its own edit menu (Copy, Look Up…) above a
-  selection too; if the two collide, the button can move below the selection
-  (`SelectionAction.tsx`, `below`).
+- **The lexicon's specialist definitions**: in `data/professional_lexicon_150.json`,
+  691 of the 750 specialist entries share one templated definition ("The connected
+  methods for understanding … in professional work…"); they are shown as given.
 - **OpenAI's GPT-Live** (`gpt-live-1.1`, `POST /v1/live/sessions`) is a newer voice layer
   that holds the conversation full duplex and hands reasoning to a separate backend
   model: one OpenAI runs (`delegation.type: "responses"`), or one the app runs

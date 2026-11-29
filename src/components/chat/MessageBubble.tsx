@@ -1,8 +1,9 @@
 // One message of the conversation. The opening question shows as a card
 // at the head; the person's messages as bubbles; the expert's replies as
-// Markdown, with their tools: save to notes, copy, read aloud (in the
-// chosen Realtime voice, lib/voice/speak.ts). Words selected in any message
-// get a Send to notes button of their own (SelectionAction.tsx). Turns from
+// Markdown, with their tools: copy, read aloud (in the chosen Realtime
+// voice, lib/voice/speak.ts). The answers to the two starters (the
+// profession's profile, a story from its work) are marked as written for
+// the app, the story as invented. Turns from
 // a voice conversation carry a small microphone, and the expert's name the
 // Realtime model that spoke them.
 // Unlike Nudge, where the guide's words stay out of the writer's document,
@@ -11,14 +12,13 @@ import { memo, useMemo } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { modelLabel, realtimeLabel } from "../../lib/ai/models";
-import { appendToNotes } from "../../lib/conversations";
 import { readingManner } from "../../lib/ai/prompts";
 import { voicePrefs } from "../../lib/settings";
 import { useApp, type LiveItem } from "../../lib/store";
 import type { ChatMessage } from "../../lib/types";
 import { addVoiceCost } from "../../lib/voice/session";
 import { toggleRead } from "../../lib/voice/speak";
-import { CopyIcon, MicIcon, SaveNoteIcon, SpeakerIcon, Spinner, StopIcon } from "../Icons";
+import { CopyIcon, MicIcon, SpeakerIcon, Spinner, StopIcon } from "../Icons";
 
 export function copyText(text: string): void {
   void navigator.clipboard?.writeText(text).catch(() => {
@@ -29,17 +29,6 @@ export function copyText(text: string): void {
     document.execCommand("copy");
     ta.remove();
   });
-}
-
-/** A passage of the conversation, as it goes into the notes: quoted, with
- *  who said it (when one person did). */
-export function asNote(text: string, who: string): string {
-  const quoted = text
-    .trim()
-    .split("\n")
-    .map((l) => (l.trim() ? `> ${l}` : ">"))
-    .join("\n");
-  return who ? `${quoted}\n> — ${who}` : quoted;
 }
 
 export function ReplyMarkdown({ content }: { content: string }) {
@@ -124,18 +113,26 @@ export const MessageBubble = memo(function MessageBubble({ message, who }: { mes
     );
   }
 
-  const save = () => {
-    appendToNotes(asNote(message.content, who));
-    toast("Saved to notes");
-  };
+  const starter = message.kind === "profile" || message.kind === "story";
   return (
-    <div className={`msg msg-expert${voice ? " spoken" : ""}`} data-msg={message.id}>
+    <div className={`msg msg-expert${voice ? " spoken" : ""}${starter ? ` starter ${message.kind}` : ""}`} data-msg={message.id}>
+      {starter && (
+        <div className="starter-label">
+          {message.kind === "profile"
+            ? "The profession · a profile written for this app"
+            : "A story · invented for this app, not an account of a real event"}
+        </div>
+      )}
       <ReplyMarkdown content={message.content} />
       <div className="msg-tools">
-        <button title="Save to notes" onClick={save}>
-          <SaveNoteIcon size={14} /> Save to notes
-        </button>
-        <button title="Copy" aria-label="Copy" onClick={() => copyText(message.content)}>
+        <button
+          title="Copy"
+          aria-label="Copy"
+          onClick={() => {
+            copyText(message.content);
+            toast("Copied");
+          }}
+        >
           <CopyIcon size={14} />
         </button>
         <ReadAloud message={message} role={who} />

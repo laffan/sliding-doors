@@ -7,7 +7,7 @@ import { randomRole, randomTopic, ROLE_COUNT } from "../lib/atlas";
 import { deleteConversation, openConversation } from "../lib/conversations";
 import { useApp, usePrefs } from "../lib/store";
 import type { ConversationSummary } from "../lib/types";
-import { DoorsIcon, GearIcon, MoreIcon, NotesIcon, PlusIcon, ShuffleIcon, SidebarIcon, TrashIcon } from "./Icons";
+import { DoorsIcon, GearIcon, MoreIcon, PlusIcon, ShuffleIcon, SidebarIcon, TrashIcon } from "./Icons";
 import { pickerStart } from "./Picker";
 
 /** Where the sidebar floats over the conversation rather than beside it
@@ -43,11 +43,6 @@ function Row({ c, active }: { c: ConversationSummary; active: boolean }) {
         </span>
         <span className="conv-field">{c.field}</span>
         <span className="conv-topic">
-          {c.hasNotes && (
-            <span className="conv-notes" title="Has notes">
-              <NotesIcon size={12} />
-            </span>
-          )}
           {c.topic}
         </span>
       </button>
@@ -113,7 +108,7 @@ export function ConversationList({ inSidebar = false }: { inSidebar?: boolean })
             <p className="lede">Talk with experts at the far edges of their fields.</p>
             <p>
               Choose one of {ROLE_COUNT} professions, from surgeon to master electrician to oral-history curator. The conversation opens on
-              one of five questions that get at what practitioners know and outsiders rarely hear. Type, or talk; keep notes as
+              one of five questions that get at what practitioners know and outsiders rarely hear. Type, or talk; the profession's lexicon is at hand as
               you go.
             </p>
             <div className="list-empty-actions">

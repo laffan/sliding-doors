@@ -1,7 +1,7 @@
 // The window. On the iPhone, one screen at a time: the list of
 // conversations, or the open conversation with its dock (type, voice,
-// notes). On a wider screen: the list beside the conversation, and the
-// desk (voice and notes) beside that, where Nudge had its document. The new
+// lexicon). On a wider screen: the list beside the conversation, and the
+// desk (voice and the lexicon) beside that, where Nudge had its document. The new
 // conversation sheet and Settings open over either.
 import { useEffect } from "react";
 import { ChatPanel } from "./components/chat/ChatPanel";

@@ -159,8 +159,7 @@ export function AiSettings() {
     <>
       <p className="hint">
         Connect your own Anthropic or OpenAI account. Keys are kept in the app's settings on this device and never shown
-        again. Requests go straight to the provider: each turn sends the expert's instructions and the conversation so far
-        (not your notes).
+        again. Requests go straight to the provider: each turn sends the expert's instructions and the conversation so far.
       </p>
       <h3>Keys</h3>
       <ProviderBox p="anthropic" onListed={() => rerender((n) => n + 1)} />

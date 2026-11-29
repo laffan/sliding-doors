@@ -51,3 +51,66 @@ if (roles.some((r) => r.topics.length !== 5)) throw new Error("Every role should
 fs.mkdirSync("src/data", { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify({ fields }));
 console.log(`${fields.length} fields · ${roles.length} roles · ${topics.length} topics → ${OUT}`);
+
+// ---------------------------------------------------------------- per role
+// The companion files, split into one file per role
+// (src/data/roles/<role id>.json), which the app loads when a
+// conversation needs them (lib/atlas.ts `roleDetail`):
+//   data/technical_professions_150_profiles.md   "## 001. Chief financial officer",
+//                                                 numbered in atlas order
+//   data/invented_professional_anecdotes_150.md  "## 01.01 — Chief financial officer: A title"
+//   data/professional_lexicon_150.json           fields → professions → terms
+
+const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
+function sections(text, heading, stop) {
+  const out = [];
+  const lines = text.split("\n");
+  let cur = null;
+  for (const line of lines) {
+    const m = heading.exec(line);
+    if (m) {
+      cur = { m, body: [] };
+      out.push(cur);
+    } else if (cur && stop.test(line)) {
+      cur = null;
+    } else if (cur) {
+      cur.body.push(line);
+    }
+  }
+  return out.map(({ m, body }) => ({ m, body: body.join("\n").trim() }));
+}
+
+const profiles = sections(
+  fs.readFileSync("data/technical_professions_150_profiles.md", "utf8"),
+  /^## (\d{3})\. (.+)$/,
+  /^(# |---\s*$)/,
+);
+const stories = sections(
+  fs.readFileSync("data/invented_professional_anecdotes_150.md", "utf8"),
+  /^## (\d{2}\.\d{2}) — (.+?): (.+)$/,
+  /^(# |---\s*$|<a id=)/,
+);
+const lexicon = JSON.parse(fs.readFileSync("data/professional_lexicon_150.json", "utf8"));
+const lexById = new Map(lexicon.fields.flatMap((f) => f.professions.map((p) => [p.profession_id, p])));
+
+if (profiles.length !== roles.length || stories.length !== roles.length) {
+  throw new Error(`Expected ${roles.length} profiles and stories, found ${profiles.length} and ${stories.length}`);
+}
+fs.rmSync("src/data/roles", { recursive: true, force: true });
+fs.mkdirSync("src/data/roles", { recursive: true });
+roles.forEach((role, i) => {
+  const p = profiles[i];
+  const s = stories.find((x) => x.m[1] === role.id);
+  const lex = lexById.get(role.id);
+  if (norm(p.m[2]) !== norm(role.name)) throw new Error(`Profile ${p.m[1]} is “${p.m[2]}”, expected “${role.name}”`);
+  if (!s || norm(s.m[2]) !== norm(role.name)) throw new Error(`No story for ${role.id} ${role.name}`);
+  if (!lex || norm(lex.profession) !== norm(role.name)) throw new Error(`No lexicon for ${role.id} ${role.name}`);
+  const detail = {
+    profile: p.body,
+    story: { title: s.m[3].trim(), text: s.body },
+    lexicon: lex.terms.map((t) => ({ term: t.term, definition: t.definition, kind: t.type === "foundation" ? "field" : "specialist" })),
+  };
+  fs.writeFileSync(`src/data/roles/${role.id}.json`, JSON.stringify(detail));
+});
+console.log(`${roles.length} roles' profiles, stories and lexicons → src/data/roles/`);

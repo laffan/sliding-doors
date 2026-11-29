@@ -1,14 +1,15 @@
-/* The desk: Voice and Notes. A column beside the conversation on a wide
-   screen (Voice above Notes); the dock with its tabs on the iPhone. */
+/* The desk: Voice and the Lexicon. A column beside the conversation on a
+   wide screen (Voice above the Lexicon); the dock with its tabs on the
+   iPhone. */
 .desk { height: 100%; display: flex; flex-direction: column; padding-top: var(--safe-top); }
 .desk .voice { border-bottom: 1px solid var(--border); }
-.desk .notes { flex: 1; min-height: 0; }
+.desk .lexicon { flex: 1; min-height: 0; }
 
 .dock { flex: none; border-top: 1px solid var(--border); background: var(--bg); }
 .dock-panel { padding: 8px 10px 0; }
-.dock.tab-notes .dock-panel { height: min(48vh, calc(var(--app-height, 100vh) * 0.48)); padding: 0; display: flex; }
-.kb-open .dock.tab-notes .dock-panel { height: calc(var(--app-height, 100vh) * 0.42); }
-.dock.tab-notes .notes { flex: 1; }
+.dock.tab-lexicon .dock-panel { height: min(48vh, calc(var(--app-height, 100vh) * 0.48)); padding: 0; display: flex; }
+.kb-open .dock.tab-lexicon .dock-panel { height: calc(var(--app-height, 100vh) * 0.42); }
+.dock.tab-lexicon .lexicon { flex: 1; }
 .dock-tabs { display: flex; padding: 4px 6px calc(var(--safe-bottom) + 2px); }
 .kb-open .dock-tabs { display: none; }
 .kb-open .dock.tab-type .dock-panel { padding-bottom: 8px; }
@@ -50,23 +51,23 @@
 .voice-what { align-self: flex-start; border: none; background: none; padding: 0; font-size: 12px; color: var(--muted); cursor: pointer; text-align: left; }
 .voice-what:hover { color: var(--fg-soft); }
 
-/* Notes. */
-.notes { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
-.notes-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--border); }
-.notes-title { font-weight: 600; font-size: 14px; }
-.notes-count { font-size: 12px; color: var(--muted); }
-.notes-bar .notes-count { flex: 1; }
-.notes-editor { flex: 1; min-height: 0; overflow: hidden; display: flex; }
-.notes-editor .cm-editor { flex: 1; height: 100%; background: var(--bg); color: var(--fg); }
-.notes-editor .cm-editor.cm-focused { outline: none; }
-.notes-editor .cm-scroller { font-family: var(--read-font); font-size: var(--notes-font-size, 16px); line-height: 1.6; padding: 10px 0 40px; -webkit-overflow-scrolling: touch; }
-.notes-editor .cm-content { padding: 0 16px; caret-color: var(--accent); max-width: 720px; }
-.notes-editor .cm-line { padding: 0; }
-.notes-editor .cm-placeholder { color: var(--muted); }
-.notes-editor .cm-cursor { border-left-color: var(--accent); border-left-width: 2px; }
-.notes-editor .cm-selectionBackground, .notes-editor .cm-focused .cm-selectionBackground { background: var(--selection) !important; }
+/* The lexicon. */
+.lexicon { display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--bg); }
+.lexicon-bar { display: flex; align-items: baseline; gap: 8px; padding: 10px 16px 8px; border-bottom: 1px solid var(--border); }
+.lexicon-title { font-weight: 600; font-size: 14px; }
+.lexicon-count { font-size: 12px; color: var(--muted); }
+.lexicon-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 16px; }
+.lexicon-none { color: var(--muted); font-size: 14px; }
+.lex-group h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+.lex-group dl { margin: 0; }
+.lex-term { padding: 7px 0; border-bottom: 1px solid var(--border); }
+.lex-term:last-child { border-bottom: none; }
+.lex-term dt { font-weight: 600; font-size: 14.5px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lex-term dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--fg-soft); }
+.lex-term.came-up dt { color: var(--accent); }
+.lex-mention { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 600; cursor: pointer; line-height: 18px; }
 
-/* Topics covered, folded at the foot of the notes. */
+/* Topics covered, folded at the foot of the lexicon. */
 .topics { flex: none; border-top: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; max-height: 45%; }
 .topics.open { min-height: 120px; }
 .topics-head { display: flex; align-items: center; gap: 8px; border: none; background: none; padding: 10px 16px; cursor: pointer; font-weight: 600; font-size: 14px; text-align: left; }
