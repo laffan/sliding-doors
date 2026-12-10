@@ -4,6 +4,9 @@
 // chosen at random, with the others a tap away, and the question can be
 // reworded before it's asked. Begin asks it in text; Begin by voice opens a
 // voice conversation (OpenAI Realtime), where the expert answers it aloud.
+// Before beginning, the profession's Introduction, an Anecdote and its
+// Lexicon can be read from the app's own data (RoleReader.tsx), with no
+// conversation, key or network.
 import { useEffect, useMemo, useState } from "react";
 import { FIELDS, randomRole, randomTopic, searchRoles, type RoleRef, type Topic } from "../lib/atlas";
 import { askForReply } from "../lib/ai/chat";
@@ -11,6 +14,7 @@ import { startConversation } from "../lib/conversations";
 import { readyFor, voiceReady } from "../lib/settings";
 import { useApp } from "../lib/store";
 import { startVoice } from "../lib/voice/session";
+import { ReadingButtons, RoleReader, readingLabel, type Reading } from "./RoleReader";
 import { BackIcon, ChevronIcon, CloseIcon, MicIcon, PencilIcon, SearchIcon, ShuffleIcon } from "./Icons";
 
 /** Where the next opening of the picker starts (Surprise me goes straight
@@ -101,7 +105,9 @@ function Who({ onPick }: { onPick: (r: RoleRef, t?: Topic) => void }) {
   );
 }
 
-function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
+/** The opening. While one of the readings is open it shows that instead,
+ *  and keeps the question chosen (and any rewording) for the return. */
+function Opening({ ref_, first, reading, onRead }: { ref_: RoleRef; first: Topic; reading: Reading | null; onRead: (kind: Reading) => void }) {
   const [topic, setTopic] = useState(first);
   const [seen, setSeen] = useState<string[]>([first.id]);
   const [editing, setEditing] = useState(false);
@@ -132,12 +138,14 @@ function Opening({ ref_, first }: { ref_: RoleRef; first: Topic }) {
       void askForReply();
     }
   };
+  if (reading) return <RoleReader ref_={ref_} kind={reading} />;
   return (
     <>
       <div className="picker-scroll opening">
         <div className="opening-who">
           <h2>{ref_.role.name}</h2>
           <p>{ref_.field.name}</p>
+          <ReadingButtons onRead={onRead} />
         </div>
         <div className="opener-card">
           <div className="opener-label">Opening question</div>
@@ -194,34 +202,45 @@ export function Picker() {
   // Read without taking it, as React may run this twice in development;
   // cleared once the sheet is up.
   const [pick, setPick] = useState<{ ref: RoleRef; topic: Topic } | null>(() => pickerStart.current);
+  const [reading, setReading] = useState<Reading | null>(null);
   useEffect(() => {
     pickerStart.current = null;
   }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicking(false);
+    // Escape leaves a reading for the opening, and otherwise closes the sheet.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (reading ? setReading(null) : setPicking(false));
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setPicking]);
+  }, [setPicking, reading]);
   return (
     <div className="sheet-scrim" onMouseDown={(e) => e.target === e.currentTarget && setPicking(false)}>
       <div className="sheet picker" role="dialog" aria-label="New conversation">
         <header className="sheet-head">
           {pick ? (
-            <button className="icon-btn" aria-label="Back to professions" onClick={() => setPick(null)}>
+            <button
+              className="icon-btn"
+              aria-label={reading ? "Back to the opening" : "Back to professions"}
+              onClick={() => (reading ? setReading(null) : setPick(null))}
+            >
               <BackIcon size={20} />
             </button>
           ) : (
             <span className="sheet-head-gap" />
           )}
-          <h2>{pick ? "The opening" : "Who would you like to talk to?"}</h2>
+          <h2>{reading ? readingLabel(reading) : pick ? "The opening" : "Who would you like to talk to?"}</h2>
           <button className="icon-btn" aria-label="Close" onClick={() => setPicking(false)}>
             <CloseIcon size={18} />
           </button>
         </header>
         {pick ? (
-          <Opening key={pick.ref.role.id} ref_={pick.ref} first={pick.topic} />
+          <Opening key={pick.ref.role.id} ref_={pick.ref} first={pick.topic} reading={reading} onRead={setReading} />
         ) : (
-          <Who onPick={(ref, topic) => setPick({ ref, topic: topic ?? randomTopic(ref.role) })} />
+          <Who
+            onPick={(ref, topic) => {
+              setReading(null);
+              setPick({ ref, topic: topic ?? randomTopic(ref.role) });
+            }}
+          />
         )}
       </div>
     </div>

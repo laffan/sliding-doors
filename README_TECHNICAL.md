@@ -58,6 +58,8 @@ src/
     ConversationList.tsx    the home screen / sidebar; Surprise me
     Picker.tsx              new conversation: who (search, browse by field, random), then
                             the opening (one question at random, Another, Reword, Begin)
+    RoleReader.tsx          the opening's Introduction, Anecdote and Lexicon: the role's
+                            file read before beginning, with no conversation
     chat/ChatPanel.tsx      head and menu, the opening card, messages (and a live voice
                             session's turns), follow-ups; the wide and narrow arrangements
     chat/MessageBubble.tsx  a message; the expert's tools (save, copy); live voice turns
@@ -214,6 +216,12 @@ the app closes. A reading's cost is logged as "read" and added to the conversati
   typed question does. From then on they are part of the conversation: the text model
   reads them as the expert's earlier turns, and a voice session's transcript includes
   them.
+- **Before a conversation** (`components/RoleReader.tsx`): the picker's opening has
+  **Introduction**, **Anecdote** and **Lexicon** buttons under the role's name. Each
+  shows the same file's profile, story or lexicon in the sheet (labelled as the starters
+  are), and Back or Escape returns to the opening with the question as it was. Nothing
+  is saved and no model is asked; the files ship in the app bundle, so this works
+  offline and without keys.
 - **Lexicon** (`components/desk/LexiconPane.tsx`): the role's 13 terms, specialist
   first. A term "came up" when a message contains it (or, for "Term (ABC)", either
   form) at a word start; the mark scrolls the conversation to that message

@@ -37,6 +37,12 @@
 .opening { display: flex; flex-direction: column; gap: 16px; padding-top: 18px; }
 .opening-who h2 { font-family: var(--read-font); font-size: 28px; margin: 0; letter-spacing: -0.01em; line-height: 1.2; }
 .opening-who p { margin: 4px 0 0; color: var(--accent); font-size: 14px; }
+/* Introduction, Anecdote, Lexicon: read before beginning, from the app's own data. */
+.readings { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.reading-btn { flex: 1 1 0; min-width: 0; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.reader { display: flex; flex-direction: column; gap: 16px; padding-top: 18px; }
+.reader-body.intro .msg-md h3 { font-size: 0.95em; margin: 1.1em 0 0.35em; color: var(--fg); }
+.reader-body.lexicon .lex-group:first-child h4 { margin-top: 0; }
 .opener-card { border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: 14px; background: var(--bg-raised); padding: 16px 18px 12px; }
 .opener-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: var(--accent); }
 .opener-topic { font-size: 14px; color: var(--fg-soft); margin-top: 4px; }
