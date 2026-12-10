@@ -29,7 +29,10 @@ separate modes, each on its provider's own API ([below](#text-mode-and-voice-mod
   **Surprise me**. Then **the opening**: one of the role's five questions, chosen at
   random. **Another question** draws a different one, the five topics are listed
   underneath to pick from, and **Reword** lets you ask it your own way. **Begin**
-  asks it.
+  asks it. Under the profession's name, **Introduction**, **Anecdote** and
+  **Lexicon** open its profile, its invented story and its thirteen terms to read
+  first. They come from the app's own data, so they work offline, with no key and no
+  conversation started.
 - **The conversation.** The opening question as a card at the head, with two buttons
   under it: **Tell me about your work** and **Tell me a story from your work**. Their
   answers come from the companion files in [data/](data/), straight away and at no

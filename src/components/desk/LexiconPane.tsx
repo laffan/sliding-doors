@@ -18,7 +18,9 @@ function firstMention(term: string, messages: ChatMessage[]): string | null {
   return messages.find((m) => res.some((re) => re.test(m.content)))?.id ?? null;
 }
 
-function Group({ title, terms, messages }: { title: string; terms: LexiconTerm[]; messages: ChatMessage[] }) {
+/** A group of terms, each marked where it came up in `messages` (none,
+ *  before a conversation: the picker's Lexicon, components/RoleReader.tsx). */
+export function LexiconGroup({ title, terms, messages }: { title: string; terms: LexiconTerm[]; messages: ChatMessage[] }) {
   const focus = useApp((s) => s.focusMessage);
   return (
     <section className="lex-group">
@@ -74,8 +76,8 @@ export function LexiconPane() {
           <p className="lexicon-none">No lexicon for this profession.</p>
         ) : (
           <>
-            <Group title={`A ${role.toLowerCase()}'s terms`} terms={own} messages={messages ?? []} />
-            <Group title={`Across ${field}`} terms={shared} messages={messages ?? []} />
+            <LexiconGroup title={`A ${role.toLowerCase()}'s terms`} terms={own} messages={messages ?? []} />
+            <LexiconGroup title={`Across ${field}`} terms={shared} messages={messages ?? []} />
           </>
         )}
       </div>
